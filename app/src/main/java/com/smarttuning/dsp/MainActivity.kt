@@ -32,6 +32,11 @@ class MainActivity : ComponentActivity() {
     private var selectedChannel by mutableIntStateOf(1)
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
+    private var crossoverProfile by mutableStateOf("Midbass")
+    private var hpfText by mutableStateOf("80")
+    private var lpfText by mutableStateOf("250")
+    private var crossoverSlope by mutableIntStateOf(24)
+    private var crossoverSummary by mutableStateOf<CrossoverResult?>(null)
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -74,12 +79,14 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA") })
                             FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
                             FilterChip(selected = page == "ALIGN", onClick = { page = "ALIGN" }, label = { Text("TIME ALIGN") })
+                            FilterChip(selected = page == "XOVER", onClick = { page = "XOVER" }, label = { Text("CROSSOVER") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
                             "RTA" -> RtaScreen()
                             "EQ" -> AutoEqScreen()
                             "ALIGN" -> TimeAlignmentScreen()
+                            "XOVER" -> CrossoverScreen()
                             else -> DspScreen()
                         }
                     }
@@ -184,6 +191,57 @@ class MainActivity : ComponentActivity() {
             OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
         }
         Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
+    }
+
+
+    @Composable
+    private fun CrossoverScreen() {
+        Text("CROSSOVER DESIGNER PRO", style = MaterialTheme.typography.titleLarge)
+        Text("Kalkulator HPF / LPF untuk sistem speaker aktif", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("Tweeter", "Midrange", "Midbass", "Subwoofer").forEach { profile ->
+                FilterChip(selected = crossoverProfile == profile, onClick = {
+                    crossoverProfile = profile
+                    val preset = CrossoverEngine.preset(profile)
+                    hpfText = preset.first.toString()
+                    lpfText = preset.second.toString()
+                    crossoverSummary = null
+                }, label = { Text(profile) })
+            }
+        }
+        OutlinedTextField(value = hpfText, onValueChange = {
+            if (it.length <= 6 && it.all(Char::isDigit)) hpfText = it
+        }, modifier = Modifier.fillMaxWidth(), label = { Text("HPF (Hz), 0 = OFF") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        OutlinedTextField(value = lpfText, onValueChange = {
+            if (it.length <= 6 && it.all(Char::isDigit)) lpfText = it
+        }, modifier = Modifier.fillMaxWidth(), label = { Text("LPF (Hz), 0 = OFF") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        Text("Slope", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(12, 18, 24, 36, 48).forEach { slope ->
+                FilterChip(selected = crossoverSlope == slope, onClick = {
+                    crossoverSlope = slope
+                    crossoverSummary = null
+                }, label = { Text("$slope dB") })
+            }
+        }
+        Button(onClick = {
+            crossoverSummary = CrossoverEngine.calculate(
+                hpfText.toIntOrNull(), lpfText.toIntOrNull(), crossoverSlope
+            )
+        }, modifier = Modifier.fillMaxWidth()) { Text("SEMAK CROSSOVER") }
+        crossoverSummary?.let { result ->
+            if (result.valid) {
+                Text("TETAPAN SAH", color = Color(0xFF65D6A3), style = MaterialTheme.typography.titleMedium)
+                Text("Profil: $crossoverProfile")
+                Text("HPF: ${if (result.hpf == 0) "OFF" else "${result.hpf} Hz"}")
+                Text("LPF: ${if (result.lpf == 0) "OFF" else "${result.lpf} Hz"}")
+                Text("Slope: $crossoverSlope dB/oct")
+            } else Text(result.message, color = MaterialTheme.colorScheme.error)
+        }
+        Text("Preset ialah titik mula umum sahaja. Semak spesifikasi speaker dan respons sebenar. Tetapan tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
