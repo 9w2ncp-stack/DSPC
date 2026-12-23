@@ -27,6 +27,11 @@ class MainActivity : ComponentActivity() {
     private val logs = mutableStateListOf<String>()
     private val devices = mutableStateListOf<Triple<String, String, Int>>()
     private val spectrum = mutableStateListOf<Float>().apply { repeat(64) { add(0f) } }
+    private val rtaPeakHold = mutableStateListOf<Float>().apply { repeat(64) { add(0f) } }
+    private var rtaSmoothingRadius by mutableIntStateOf(1)
+    private var rtaPeakEnabled by mutableStateOf(true)
+    private var rtaFrozen by mutableStateOf(false)
+    private var rtaFrozenSpectrum by mutableStateOf<List<Float>>(emptyList())
     private var rtaRunning by mutableStateOf(false)
     private var rtaError by mutableStateOf("")
     private var autoEq by mutableStateOf(List(31) { 0f })
@@ -94,7 +99,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("BUILD 0.3.0 • BLE + RTA + AUTO EQ", style = MaterialTheme.typography.labelSmall)
+                        Text("BUILD #21 • RTA PRO + BLE + AUTO EQ", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
@@ -130,12 +135,34 @@ class MainActivity : ComponentActivity() {
         Text("REAL TIME ANALYZER", style = MaterialTheme.typography.titleLarge)
         Text("Mikrofon telefon • 25 Hz – 18 kHz • 64 jalur spektrum", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(12.dp))
-        RtaGraph(spectrum.toList(), Modifier.fillMaxWidth().height(220.dp))
+        val liveValues = if (rtaFrozen && rtaFrozenSpectrum.size == 64) rtaFrozenSpectrum else spectrum.toList()
+        val displayValues = smoothRta(liveValues, rtaSmoothingRadius)
+        RtaGraph(displayValues, Modifier.fillMaxWidth().height(220.dp), if (rtaPeakEnabled) rtaPeakHold.toList() else null)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { requestMicAndStart() }, enabled = !rtaRunning) { Text("MULA ANALISIS") }
             OutlinedButton(onClick = { stopRta() }, enabled = rtaRunning) { Text("HENTI") }
         }
+        Spacer(Modifier.height(8.dp))
+        Text("SMOOTHING RTA", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 1, 2).forEach { radius ->
+                FilterChip(selected = rtaSmoothingRadius == radius, onClick = { rtaSmoothingRadius = radius },
+                    label = { Text(listOf("OFF", "3 BAND", "5 BAND")[radius]) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = rtaPeakEnabled, onClick = { rtaPeakEnabled = !rtaPeakEnabled },
+                label = { Text(if (rtaPeakEnabled) "PEAK HOLD ON" else "PEAK HOLD OFF") })
+            OutlinedButton(onClick = { for (i in rtaPeakHold.indices) rtaPeakHold[i] = 0f }) {
+                Text("RESET PEAK")
+            }
+            OutlinedButton(onClick = {
+                if (rtaFrozen) { rtaFrozen = false; rtaFrozenSpectrum = emptyList() }
+                else { rtaFrozenSpectrum = spectrum.toList(); rtaFrozen = true }
+            }) { Text(if (rtaFrozen) "LIVE" else "FREEZE") }
+        }
+        if (rtaFrozen) Text("Paparan dibekukan • mikrofon boleh terus berjalan", color = Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
         if (rtaRunning) Text("Analisis sedang berjalan", color = Color(0xFF65D6A3))
         if (rtaError.isNotBlank()) Text(rtaError, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
@@ -639,7 +666,10 @@ class MainActivity : ComponentActivity() {
         rtaError = ""
         rta = RtaEngine(
             onSpectrum = { values -> runOnUiThread {
-                values.forEachIndexed { index, value -> spectrum[index] = value }
+                values.forEachIndexed { index, value ->
+                    spectrum[index] = value
+                    if (value > rtaPeakHold[index]) rtaPeakHold[index] = value
+                }
                 rtaRunning = true
             } },
             onError = { message -> runOnUiThread { rtaError = message; rtaRunning = false } }
@@ -669,7 +699,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier) {
+private fun smoothRta(values: List<Float>, radius: Int): List<Float> {
+    if (values.isEmpty() || radius <= 0) return values
+    return values.indices.map { index ->
+        val from = (index - radius).coerceAtLeast(0)
+        val to = (index + radius).coerceAtMost(values.lastIndex)
+        values.subList(from, to + 1).average().toFloat()
+    }
+}
+
+@Composable
+private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier, peakValues: List<Float>? = null) {
     Canvas(modifier) {
         val count = values.size.coerceAtLeast(1)
         val gap = 2.dp.toPx()
@@ -683,6 +723,10 @@ private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier) {
             val left = index * (barWidth + gap)
             drawRect(Color(0xFF42D6A4), Offset(left, size.height - height),
                 androidx.compose.ui.geometry.Size(barWidth, height))
+            if (peakValues != null && index < peakValues.size) {
+                val peakY = size.height - peakValues[index].coerceIn(0f, 1f) * size.height * 0.94f
+                drawLine(Color(0xFFFFB86B), Offset(left, peakY), Offset(left + barWidth, peakY), 2.dp.toPx())
+            }
         }
     }
 }
