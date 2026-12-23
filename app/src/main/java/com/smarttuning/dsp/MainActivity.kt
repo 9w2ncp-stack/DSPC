@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity() {
     private var autoEq by mutableStateOf(List(31) { 0f })
     private var autoEqReady by mutableStateOf(false)
     private var selectedChannel by mutableIntStateOf(1)
+    private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
+    private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -69,11 +73,13 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
                             FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA") })
                             FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
+                            FilterChip(selected = page == "ALIGN", onClick = { page = "ALIGN" }, label = { Text("TIME ALIGN") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
                             "RTA" -> RtaScreen()
                             "EQ" -> AutoEqScreen()
+                            "ALIGN" -> TimeAlignmentScreen()
                             else -> DspScreen()
                         }
                     }
@@ -138,6 +144,46 @@ class MainActivity : ComponentActivity() {
         }
         Spacer(Modifier.height(6.dp))
         Text("Ini cadangan analisis sahaja. Belum dihantar ke DSP. Pengukuran telefon tidak terkalibrasi dan bukan pengganti mikrofon pengukuran.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun TimeAlignmentScreen() {
+        Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
+        Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.fillMaxWidth().height(330.dp)) {
+            items((0 until 8).toList()) { index ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CH${index + 1}", modifier = Modifier.width(48.dp))
+                    OutlinedTextField(
+                        value = speakerDistances[index],
+                        onValueChange = { value ->
+                            if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) speakerDistances[index] = value
+                        },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("Jarak (cm)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                }
+                Spacer(Modifier.height(5.dp))
+            }
+        }
+        Button(onClick = {
+            val values = speakerDistances.map { it.toFloatOrNull() ?: 0f }
+            alignmentResults = TimeAlignmentEngine.calculate(values)
+        }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
+        if (alignmentResults.isNotEmpty()) {
+            Text("CADANGAN DELAY (ms)", style = MaterialTheme.typography.titleMedium)
+            alignmentResults.forEachIndexed { index, delay ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("CH${index + 1}")
+                    Text("%.2f ms".format(delay), color = Color(0xFF65D6A3))
+                }
+            }
+            OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
+        }
+        Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
