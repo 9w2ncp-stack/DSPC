@@ -41,6 +41,9 @@ class MainActivity : ComponentActivity() {
     private val polarityChoices = mutableStateListOf<Boolean>().apply { repeat(8) { add(false) } }
     private var polarityNotes by mutableStateOf("")
     private var polaritySelectedChannel by mutableIntStateOf(1)
+    private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
+    private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
+    private var channelSetupSaved by mutableStateOf(false)
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -59,6 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        loadChannelSetup()
         ble = BleDiscoveryManager(
             this,
             { message -> runOnUiThread { logs.add(0, message) } },
@@ -85,6 +89,7 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "ALIGN", onClick = { page = "ALIGN" }, label = { Text("TIME ALIGN") })
                             FilterChip(selected = page == "XOVER", onClick = { page = "XOVER" }, label = { Text("CROSSOVER") })
                             FilterChip(selected = page == "PHASE", onClick = { page = "PHASE" }, label = { Text("PHASE") })
+                            FilterChip(selected = page == "SETUP", onClick = { page = "SETUP" }, label = { Text("CHANNEL SETUP") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
@@ -92,6 +97,8 @@ class MainActivity : ComponentActivity() {
                             "EQ" -> AutoEqScreen()
                             "ALIGN" -> TimeAlignmentScreen()
                             "XOVER" -> CrossoverScreen()
+                            "PHASE" -> PolarityScreen()
+                            "SETUP" -> ChannelSetupScreen()
                             else -> DspScreen()
                         }
                     }
@@ -300,6 +307,65 @@ class MainActivity : ComponentActivity() {
         }
         Text("Panduan: uji satu speaker pada satu masa menggunakan isyarat ujian yang sesuai dan aras rendah. Pastikan sambungan serta polariti fizikal diperiksa. Gunakan rakaman mikrofon/alat ukur untuk pengesahan fasa; bunyi kuat atau tetapan 180° bukan bukti automatik. Keputusan di sini direkod secara manual dan tidak mengubah DSP.",
             style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun ChannelSetupScreen() {
+        Text("8-CHANNEL SYSTEM SETUP", style = MaterialTheme.typography.titleLarge)
+        Text("Tetapkan fungsi dan lokasi speaker bagi setiap output DSP.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.fillMaxWidth().height(390.dp)) {
+            items((0 until 8).toList()) { index ->
+                Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(
+                    value = channelRoles[index],
+                    onValueChange = { value -> if (value.length <= 28) channelRoles[index] = value },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Jenis speaker / fungsi") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = channelPositions[index],
+                    onValueChange = { value -> if (value.length <= 36) channelPositions[index] = value },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Lokasi speaker") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider()
+            }
+        }
+        Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
+            Text("SIMPAN KONFIGURASI 8 CHANNEL")
+        }
+        if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
+        OutlinedButton(onClick = {
+            for (i in 0 until 8) {
+                channelRoles[i] = "Tidak ditetapkan"
+                channelPositions[i] = "Belum ditetapkan"
+            }
+            channelSetupSaved = false
+        }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
+        Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.",
+            style = MaterialTheme.typography.bodySmall)
+    }
+
+    private fun loadChannelSetup() {
+        val prefs = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE)
+        for (i in 0 until 8) {
+            channelRoles[i] = prefs.getString("role_$i", "Tidak ditetapkan") ?: "Tidak ditetapkan"
+            channelPositions[i] = prefs.getString("position_$i", "Belum ditetapkan") ?: "Belum ditetapkan"
+        }
+    }
+
+    private fun saveChannelSetup() {
+        val editor = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE).edit()
+        for (i in 0 until 8) {
+            editor.putString("role_$i", channelRoles[i])
+            editor.putString("position_$i", channelPositions[i])
+        }
+        editor.apply()
+        channelSetupSaved = true
     }
 
     @Composable
