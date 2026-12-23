@@ -1,0 +1,317 @@
+[
+  {
+    "profileId": "61700",
+    "name": "AK1216",
+    "unit": "AK1216",
+    "outputs": 16,
+    "inputs": 22,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61701",
+    "name": "AK0608",
+    "unit": "AK0608",
+    "outputs": 8,
+    "inputs": 12,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61702",
+    "name": "AK68C",
+    "unit": "AK68C",
+    "outputs": 8,
+    "inputs": 18,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61703a",
+    "name": "AKF8",
+    "unit": "AKF8",
+    "outputs": 8,
+    "inputs": 12,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61703",
+    "name": "AK610",
+    "unit": "AK610",
+    "outputs": 10,
+    "inputs": 14,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61704a",
+    "name": "AK608BS",
+    "unit": "AK608BS",
+    "outputs": 8,
+    "inputs": 14,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61705a",
+    "name": "AK810",
+    "unit": "AK810",
+    "outputs": 10,
+    "inputs": 14,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61704",
+    "name": "AK610P",
+    "unit": "AK610P",
+    "outputs": 10,
+    "inputs": 16,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61705",
+    "name": "AK810BS",
+    "unit": "AK810BS",
+    "outputs": 10,
+    "inputs": 18,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61706",
+    "name": "AK600",
+    "unit": "AK600",
+    "outputs": 6,
+    "inputs": 12,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61707",
+    "name": "AK808",
+    "unit": "AK808",
+    "outputs": 8,
+    "inputs": 12,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61712",
+    "name": "AX-812",
+    "unit": "AX-812",
+    "outputs": 12,
+    "inputs": 14,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61713",
+    "name": "DB100.4",
+    "unit": "DB100-4",
+    "outputs": 10,
+    "inputs": 16,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61716",
+    "name": "DAP810",
+    "unit": "DAP810",
+    "outputs": 10,
+    "inputs": 12,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61717",
+    "name": "DB100.6",
+    "unit": "DB100-6",
+    "outputs": 8,
+    "inputs": 20,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61719",
+    "name": "PICO-812",
+    "unit": "PICO-812",
+    "outputs": 12,
+    "inputs": 10,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  },
+  {
+    "profileId": "61720",
+    "name": "OT480S",
+    "unit": "OT480S",
+    "outputs": 8,
+    "inputs": 14,
+    "eqBandsPerOutput": [
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31,
+      31
+    ]
+  }
+]
