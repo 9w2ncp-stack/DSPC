@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
             Text("Cadangan untuk CH$selectedChannel", style = MaterialTheme.typography.titleMedium)
             Text("Pelarasan dicadangkan dihadkan kepada ±3 dB bagi setiap jalur.",
                 style = MaterialTheme.typography.bodySmall)
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxWidth().height(260.dp)) {
                 items(autoEq.indices.toList()) { index ->
                     val frequency = listOf(20,25,31,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000)[index]
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
         }
         Spacer(Modifier.height(8.dp))
         Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxWidth().height(220.dp)) {
             items(logs) { line -> Text(line, style = MaterialTheme.typography.bodySmall); HorizontalDivider() }
         }
         Text("Kawalan tulis DSP kekal dikunci sehingga protokol Stellar disahkan.", style = MaterialTheme.typography.bodySmall)
