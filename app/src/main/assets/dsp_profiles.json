@@ -1,6 +1,6 @@
 [
   {
-    "profileId": "61700",
+    "profileId": "61698",
     "name": "AK1216",
     "unit": "AK1216",
     "outputs": 16,
@@ -25,7 +25,7 @@
     ]
   },
   {
-    "profileId": "61701",
+    "profileId": "61697",
     "name": "AK0608",
     "unit": "AK0608",
     "outputs": 8,
@@ -42,7 +42,7 @@
     ]
   },
   {
-    "profileId": "61702",
+    "profileId": "61699",
     "name": "AK68C",
     "unit": "AK68C",
     "outputs": 8,
@@ -59,7 +59,7 @@
     ]
   },
   {
-    "profileId": "61703a",
+    "profileId": "61700",
     "name": "AKF8",
     "unit": "AKF8",
     "outputs": 8,
@@ -76,7 +76,7 @@
     ]
   },
   {
-    "profileId": "61703",
+    "profileId": "61701",
     "name": "AK610",
     "unit": "AK610",
     "outputs": 10,
@@ -95,7 +95,7 @@
     ]
   },
   {
-    "profileId": "61704a",
+    "profileId": "61702",
     "name": "AK608BS",
     "unit": "AK608BS",
     "outputs": 8,
@@ -112,7 +112,7 @@
     ]
   },
   {
-    "profileId": "61705a",
+    "profileId": "61703",
     "name": "AK810",
     "unit": "AK810",
     "outputs": 10,
