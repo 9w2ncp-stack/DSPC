@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private val logs = mutableStateListOf<String>()
@@ -44,6 +46,11 @@ class MainActivity : ComponentActivity() {
     private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
     private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
     private var channelSetupSaved by mutableStateOf(false)
+    private var profileName by mutableStateOf("My Tuning")
+    private var selectedProfile by mutableStateOf("")
+    private var profileMessage by mutableStateOf("")
+    private var profileTransferText by mutableStateOf("")
+    private var profileNames by mutableStateOf<List<String>>(emptyList())
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -90,6 +97,7 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "XOVER", onClick = { page = "XOVER" }, label = { Text("CROSSOVER") })
                             FilterChip(selected = page == "PHASE", onClick = { page = "PHASE" }, label = { Text("PHASE") })
                             FilterChip(selected = page == "SETUP", onClick = { page = "SETUP" }, label = { Text("CHANNEL SETUP") })
+                            FilterChip(selected = page == "PROFILES", onClick = { page = "PROFILES" }, label = { Text("PROFILES") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
@@ -99,6 +107,7 @@ class MainActivity : ComponentActivity() {
                             "XOVER" -> CrossoverScreen()
                             "PHASE" -> PolarityScreen()
                             "SETUP" -> ChannelSetupScreen()
+                            "PROFILES" -> ProfileManagerScreen()
                             else -> DspScreen()
                         }
                     }
@@ -366,6 +375,127 @@ class MainActivity : ComponentActivity() {
         }
         editor.apply()
         channelSetupSaved = true
+    }
+
+    private fun profilePrefs() = getSharedPreferences("dsp_tuning_profiles", MODE_PRIVATE)
+
+    private fun currentProfileJson(): JSONObject {
+        val json = JSONObject()
+        json.put("version", 1)
+        json.put("eq", JSONArray(autoEq))
+        json.put("eqReady", autoEqReady)
+        json.put("selectedChannel", selectedChannel)
+        json.put("distances", JSONArray(speakerDistances))
+        json.put("crossoverProfile", crossoverProfile)
+        json.put("hpf", hpfText)
+        json.put("lpf", lpfText)
+        json.put("slope", crossoverSlope)
+        json.put("polarityStates", JSONArray(polarityStates))
+        json.put("polarityChoices", JSONArray(polarityChoices))
+        json.put("polarityNotes", polarityNotes)
+        json.put("roles", JSONArray(channelRoles))
+        json.put("positions", JSONArray(channelPositions))
+        return json
+    }
+
+    private fun refreshProfileNames() {
+        profileNames = profilePrefs().getStringSet("names", emptySet())?.toList()?.sorted() ?: emptyList()
+    }
+
+    private fun saveProfile(name: String): Boolean {
+        val clean = name.trim()
+        if (clean.isBlank()) { profileMessage = "Masukkan nama profil."; return false }
+        val prefs = profilePrefs()
+        val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
+        prefs.edit().putString("profile_$clean", currentProfileJson().toString())
+            .putStringSet("names", names.apply { add(clean) }).apply()
+        selectedProfile = clean
+        refreshProfileNames()
+        profileMessage = "Profil '$clean' berjaya disimpan."
+        return true
+    }
+
+    private fun loadProfile(name: String) {
+        try {
+            val json = JSONObject(profilePrefs().getString("profile_$name", null) ?: return)
+            val eq = json.optJSONArray("eq")
+            if (eq != null && eq.length() == 31) autoEq = List(31) { eq.optDouble(it, 0.0).toFloat() }
+            autoEqReady = json.optBoolean("eqReady", false)
+            selectedChannel = json.optInt("selectedChannel", 1).coerceIn(1, 8)
+            json.optJSONArray("distances")?.let { a -> if (a.length() == 8) for (i in 0 until 8) speakerDistances[i] = a.optString(i, "0") }
+            crossoverProfile = json.optString("crossoverProfile", "Midbass")
+            hpfText = json.optString("hpf", "80")
+            lpfText = json.optString("lpf", "250")
+            crossoverSlope = json.optInt("slope", 24)
+            json.optJSONArray("polarityStates")?.let { a -> if (a.length() == 8) for (i in 0 until 8) polarityStates[i] = a.optString(i, "Belum diuji") }
+            json.optJSONArray("polarityChoices")?.let { a -> if (a.length() == 8) for (i in 0 until 8) polarityChoices[i] = a.optBoolean(i, false) }
+            polarityNotes = json.optString("polarityNotes", "")
+            json.optJSONArray("roles")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelRoles[i] = a.optString(i, "Tidak ditetapkan") }
+            json.optJSONArray("positions")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelPositions[i] = a.optString(i, "Belum ditetapkan") }
+            crossoverSummary = null
+            alignmentResults = emptyList()
+            selectedProfile = name
+            profileMessage = "Profil '$name' dimuatkan."
+        } catch (_: Exception) { profileMessage = "Profil gagal dibaca. Data mungkin rosak." }
+    }
+
+    private fun deleteProfile(name: String) {
+        val prefs = profilePrefs()
+        val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
+        names.remove(name)
+        prefs.edit().remove("profile_$name").putStringSet("names", names).apply()
+        if (selectedProfile == name) selectedProfile = ""
+        refreshProfileNames()
+        profileMessage = "Profil '$name' dipadam."
+    }
+
+    @Composable
+    private fun ProfileManagerScreen() {
+        LaunchedEffect(Unit) { refreshProfileNames() }
+        Text("DSP TUNING PROFILE MANAGER", style = MaterialTheme.typography.titleLarge)
+        Text("Simpan semua tetapan tuning sebagai profil berasingan pada telefon.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(40) },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Nama profil") }, singleLine = true)
+        Button(onClick = { saveProfile(profileName) }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN PROFIL SEMASA") }
+        if (profileMessage.isNotBlank()) Text(profileMessage, color = Color(0xFF65D6A3))
+        Text("PROFIL TERSIMPAN (${profileNames.size})", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.fillMaxWidth().height(190.dp)) {
+            items(profileNames) { name ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { loadProfile(name) }) { Text("LOAD") }
+                        OutlinedButton(onClick = {
+                            profileName = "${name} Copy"
+                            saveProfile(profileName)
+                        }) { Text("DUPLICATE") }
+                        OutlinedButton(onClick = { deleteProfile(name) }) { Text("DELETE") }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+        Text("EXPORT / IMPORT JSON", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = { profileTransferText = currentProfileJson().toString(2); profileMessage = "JSON eksport tersedia di ruang teks." },
+            modifier = Modifier.fillMaxWidth()) { Text("EXPORT PROFIL SEMASA") }
+        OutlinedTextField(value = profileTransferText, onValueChange = { profileTransferText = it },
+            modifier = Modifier.fillMaxWidth(), label = { Text("JSON profil untuk import / salin") }, minLines = 4, maxLines = 8)
+        OutlinedButton(onClick = {
+            try {
+                val json = JSONObject(profileTransferText)
+                val tempName = profileName.trim().ifBlank { "Imported Profile" }
+                val prefs = profilePrefs()
+                val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
+                prefs.edit().putString("profile_$tempName", json.toString())
+                    .putStringSet("names", names.apply { add(tempName) }).apply()
+                refreshProfileNames()
+                loadProfile(tempName)
+                profileMessage = "Profil JSON berjaya diimport sebagai '$tempName'."
+            } catch (_: Exception) { profileMessage = "JSON tidak sah atau tidak lengkap." }
+        }, modifier = Modifier.fillMaxWidth()) { Text("IMPORT JSON") }
+        Text("Profil disimpan secara setempat. Eksport JSON boleh disalin secara manual. Import hanya memulihkan medan profil yang disokong. Tiada tetapan dihantar ke DSP.",
+            style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
