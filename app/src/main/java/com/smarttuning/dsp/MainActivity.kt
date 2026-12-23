@@ -37,6 +37,10 @@ class MainActivity : ComponentActivity() {
     private var lpfText by mutableStateOf("250")
     private var crossoverSlope by mutableIntStateOf(24)
     private var crossoverSummary by mutableStateOf<CrossoverResult?>(null)
+    private val polarityStates = mutableStateListOf<String>().apply { repeat(8) { add("Belum diuji") } }
+    private val polarityChoices = mutableStateListOf<Boolean>().apply { repeat(8) { add(false) } }
+    private var polarityNotes by mutableStateOf("")
+    private var polaritySelectedChannel by mutableIntStateOf(1)
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -80,6 +84,7 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
                             FilterChip(selected = page == "ALIGN", onClick = { page = "ALIGN" }, label = { Text("TIME ALIGN") })
                             FilterChip(selected = page == "XOVER", onClick = { page = "XOVER" }, label = { Text("CROSSOVER") })
+                            FilterChip(selected = page == "PHASE", onClick = { page = "PHASE" }, label = { Text("PHASE") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
@@ -242,6 +247,59 @@ class MainActivity : ComponentActivity() {
             } else Text(result.message, color = MaterialTheme.colorScheme.error)
         }
         Text("Preset ialah titik mula umum sahaja. Semak spesifikasi speaker dan respons sebenar. Tetapan tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun PolarityScreen() {
+        Text("SPEAKER PHASE & POLARITY ASSISTANT", style = MaterialTheme.typography.titleLarge)
+        Text("Semakan manual 8-channel • cadangan sahaja, tiada arahan dihantar ke DSP",
+            style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Text("Pilih channel untuk direkodkan", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (1..8).forEach { ch ->
+                FilterChip(selected = polaritySelectedChannel == ch,
+                    onClick = { polaritySelectedChannel = ch },
+                    label = { Text("CH$ch") })
+            }
+        }
+        val idx = polaritySelectedChannel - 1
+        Text("Tetapan semasa CH$polaritySelectedChannel: ${if (polarityChoices[idx]) "180° (terbalik)" else "0° (normal)"}",
+            style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !polarityChoices[idx], onClick = { polarityChoices[idx] = false },
+                label = { Text("0° NORMAL") })
+            FilterChip(selected = polarityChoices[idx], onClick = { polarityChoices[idx] = true },
+                label = { Text("180° REVERSE") })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Selepas ujian mono dan semakan bunyi, rekod keputusan channel ini:")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { polarityStates[idx] = "Lulus • 0°" }) { Text("SAHKAN 0°") }
+            OutlinedButton(onClick = { polarityStates[idx] = "Lulus • 180°" }) { Text("SAHKAN 180°") }
+        }
+        OutlinedButton(onClick = { polarityStates[idx] = "Belum diuji"; polarityChoices[idx] = false }) {
+            Text("RESET CHANNEL")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = polarityNotes, onValueChange = { polarityNotes = it },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Catatan ujian (pilihan)") },
+            minLines = 2)
+        Text("RINGKASAN 8 CHANNEL", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.fillMaxWidth().height(220.dp)) {
+            items((0 until 8).toList()) { channel ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("CH${channel + 1}")
+                    Text(polarityStates[channel],
+                        color = if (polarityStates[channel].startsWith("Lulus")) Color(0xFF65D6A3)
+                        else MaterialTheme.colorScheme.onSurface)
+                }
+                HorizontalDivider()
+            }
+        }
+        Text("Panduan: uji satu speaker pada satu masa menggunakan isyarat ujian yang sesuai dan aras rendah. Pastikan sambungan serta polariti fizikal diperiksa. Gunakan rakaman mikrofon/alat ukur untuk pengesahan fasa; bunyi kuat atau tetapan 180° bukan bukti automatik. Keputusan di sini direkod secara manual dan tidak mengubah DSP.",
+            style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
