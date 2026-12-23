@@ -23,7 +23,7 @@ object AutoEqEngine {
         val target = smoothed.average()
         return smoothed.map { level ->
             // Small bounded inverse correction; do not imply calibrated equalization.
-            (((target.toDouble() - level.toDouble()) * 8.0).coerceIn(-3.0f, 3.0f) * 2).roundToInt() / 2.0f
+            (((target.toDouble() - level.toDouble()) * 8.0).coerceIn(-3.0, 3.0) * 2).roundToInt() / 2.0f
         }
     }
 }
