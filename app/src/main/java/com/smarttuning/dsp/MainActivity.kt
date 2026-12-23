@@ -51,6 +51,12 @@ class MainActivity : ComponentActivity() {
     private var profileMessage by mutableStateOf("")
     private var profileTransferText by mutableStateOf("")
     private var profileNames by mutableStateOf<List<String>>(emptyList())
+    private var measurementA by mutableStateOf<List<Float>>(emptyList())
+    private var measurementB by mutableStateOf<List<Float>>(emptyList())
+    private var measurementLabelA by mutableStateOf("Ukuran A")
+    private var measurementLabelB by mutableStateOf("Ukuran B")
+    private var measurementMessage by mutableStateOf("")
+    private var measurementExport by mutableStateOf("")
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -70,6 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadChannelSetup()
+        loadMeasurementSnapshots()
         ble = BleDiscoveryManager(
             this,
             { message -> runOnUiThread { logs.add(0, message) } },
@@ -98,6 +105,7 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "PHASE", onClick = { page = "PHASE" }, label = { Text("PHASE") })
                             FilterChip(selected = page == "SETUP", onClick = { page = "SETUP" }, label = { Text("CHANNEL SETUP") })
                             FilterChip(selected = page == "PROFILES", onClick = { page = "PROFILES" }, label = { Text("PROFILES") })
+                            FilterChip(selected = page == "MEASURE", onClick = { page = "MEASURE" }, label = { Text("MEASURE LAB") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
@@ -108,6 +116,7 @@ class MainActivity : ComponentActivity() {
                             "PHASE" -> PolarityScreen()
                             "SETUP" -> ChannelSetupScreen()
                             "PROFILES" -> ProfileManagerScreen()
+                            "MEASURE" -> MeasurementLabScreen()
                             else -> DspScreen()
                         }
                     }
@@ -495,6 +504,108 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) { profileMessage = "JSON tidak sah atau tidak lengkap." }
         }, modifier = Modifier.fillMaxWidth()) { Text("IMPORT JSON") }
         Text("Profil disimpan secara setempat. Eksport JSON boleh disalin secara manual. Import hanya memulihkan medan profil yang disokong. Tiada tetapan dihantar ke DSP.",
+            style = MaterialTheme.typography.bodySmall)
+    }
+
+    private fun measurementPrefs() = getSharedPreferences("dsp_measurement_snapshots", MODE_PRIVATE)
+
+    private fun loadMeasurementSnapshots() {
+        val prefs = measurementPrefs()
+        measurementLabelA = prefs.getString("labelA", "Ukuran A") ?: "Ukuran A"
+        measurementLabelB = prefs.getString("labelB", "Ukuran B") ?: "Ukuran B"
+        measurementA = readSnapshot(prefs.getString("snapshotA", null))
+        measurementB = readSnapshot(prefs.getString("snapshotB", null))
+    }
+
+    private fun readSnapshot(raw: String?): List<Float> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            if (array.length() != 64) emptyList()
+            else List(64) { array.optDouble(it, 0.0).toFloat().coerceIn(0f, 1f) }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun saveMeasurementSnapshot(which: String) {
+        if (spectrum.none { it > 0f }) {
+            measurementMessage = "Tiada bacaan RTA. Jalankan analisis dahulu."
+            return
+        }
+        val values = spectrum.toList()
+        val prefs = measurementPrefs()
+        val edit = prefs.edit()
+        if (which == "A") {
+            measurementA = values
+            edit.putString("snapshotA", JSONArray(values).toString())
+                .putString("labelA", measurementLabelA)
+        } else {
+            measurementB = values
+            edit.putString("snapshotB", JSONArray(values).toString())
+                .putString("labelB", measurementLabelB)
+        }
+        edit.apply()
+        measurementMessage = "Ukuran $which disimpan pada telefon."
+    }
+
+    private fun exportMeasurementJson(): String {
+        val json = JSONObject()
+        json.put("format", "DSP-SMART-TUNING-MEASUREMENT")
+        json.put("version", 1)
+        json.put("labelA", measurementLabelA)
+        json.put("labelB", measurementLabelB)
+        json.put("snapshotA", JSONArray(measurementA))
+        json.put("snapshotB", JSONArray(measurementB))
+        return json.toString(2)
+    }
+
+    @Composable
+    private fun MeasurementLabScreen() {
+        Text("ADVANCED SOUND MEASUREMENT", style = MaterialTheme.typography.titleLarge)
+        Text("Simpan dua snapshot RTA dan bandingkan perubahan relatif.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(value = measurementLabelA, onValueChange = { measurementLabelA = it.take(24) },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Nama ukuran A") }, singleLine = true)
+        Button(onClick = { saveMeasurementSnapshot("A") }, modifier = Modifier.fillMaxWidth()) {
+            Text("SIMPAN SNAPSHOT A")
+        }
+        OutlinedTextField(value = measurementLabelB, onValueChange = { measurementLabelB = it.take(24) },
+            modifier = Modifier.fillMaxWidth(), label = { Text("Nama ukuran B") }, singleLine = true)
+        Button(onClick = { saveMeasurementSnapshot("B") }, modifier = Modifier.fillMaxWidth()) {
+            Text("SIMPAN SNAPSHOT B")
+        }
+        if (measurementMessage.isNotBlank()) Text(measurementMessage, color = Color(0xFF65D6A3))
+        if (measurementA.isNotEmpty()) {
+            Text("$measurementLabelA • 64 band", style = MaterialTheme.typography.labelLarge)
+            RtaGraph(measurementA, Modifier.fillMaxWidth().height(90.dp))
+        }
+        if (measurementB.isNotEmpty()) {
+            Text("$measurementLabelB • 64 band", style = MaterialTheme.typography.labelLarge)
+            RtaGraph(measurementB, Modifier.fillMaxWidth().height(90.dp))
+        }
+        if (measurementA.size == 64 && measurementB.size == 64) {
+            val differences = measurementA.indices.map { it to (measurementB[it] - measurementA[it]) }
+            Text("PERBANDINGAN A / B", style = MaterialTheme.typography.titleMedium)
+            Text("Purata perbezaan relatif: %.3f".format(differences.map { kotlin.math.abs(it.second) }.average()))
+            differences.sortedByDescending { kotlin.math.abs(it.second) }.take(6).forEach { (index, delta) ->
+                Text("Band ${index + 1}: ${if (delta >= 0) "+" else ""}%.3f".format(delta))
+            }
+        }
+        OutlinedButton(onClick = {
+            measurementExport = exportMeasurementJson()
+            measurementMessage = "Data JSON sedia untuk disalin."
+        }, modifier = Modifier.fillMaxWidth()) { Text("EXPORT DATA JSON") }
+        if (measurementExport.isNotBlank()) {
+            OutlinedTextField(value = measurementExport, onValueChange = { measurementExport = it },
+                modifier = Modifier.fillMaxWidth(), label = { Text("JSON eksport") }, minLines = 3, maxLines = 8)
+        }
+        OutlinedButton(onClick = {
+            measurementPrefs().edit().remove("snapshotA").remove("snapshotB").apply()
+            measurementA = emptyList()
+            measurementB = emptyList()
+            measurementExport = ""
+            measurementMessage = "Snapshot A dan B dipadam."
+        }, modifier = Modifier.fillMaxWidth()) { Text("PADAM SNAPSHOT") }
+        Text("Bacaan ini ialah amplitud relatif daripada mikrofon mono telefon, bukan SPL terkalibrasi atau ukuran fasa. Kekalkan aras, sumber dan kedudukan mikrofon yang sama untuk perbandingan bermakna.",
             style = MaterialTheme.typography.bodySmall)
     }
 
