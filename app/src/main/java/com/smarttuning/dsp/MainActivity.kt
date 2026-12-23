@@ -25,6 +25,9 @@ class MainActivity : ComponentActivity() {
     private val spectrum = mutableStateListOf<Float>().apply { repeat(64) { add(0f) } }
     private var rtaRunning by mutableStateOf(false)
     private var rtaError by mutableStateOf("")
+    private var autoEq by mutableStateOf(List(31) { 0f })
+    private var autoEqReady by mutableStateOf(false)
+    private var selectedChannel by mutableIntStateOf(1)
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -60,48 +63,18 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("BUILD 0.2.0 • BLE + RTA", style = MaterialTheme.typography.labelSmall)
+                        Text("BUILD 0.3.0 • BLE + RTA + AUTO EQ", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
-                            FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA ANALYZER") })
+                            FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA") })
+                            FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
                         }
                         Spacer(Modifier.height(12.dp))
-                        if (page == "RTA") {
-                            Text("REAL TIME ANALYZER", style = MaterialTheme.typography.titleLarge)
-                            Text("Mikrofon telefon • 25 Hz – 18 kHz • 64 jalur spektrum",
-                                style = MaterialTheme.typography.bodySmall)
-                            Spacer(Modifier.height(12.dp))
-                            RtaGraph(spectrum.toList(), Modifier.fillMaxWidth().height(230.dp))
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { requestMicAndStart() }, enabled = !rtaRunning) { Text("MULA ANALISIS") }
-                                OutlinedButton(onClick = { stopRta() }, enabled = rtaRunning) { Text("HENTI") }
-                            }
-                            if (rtaRunning) Text("Analisis sedang berjalan", color = Color(0xFF65D6A3))
-                            if (rtaError.isNotBlank()) Text(rtaError, color = MaterialTheme.colorScheme.error)
-                            Spacer(Modifier.height(8.dp))
-                            Text("Paparan amplitud relatif, bukan bacaan dB SPL terkalibrasi. Ketepatan dipengaruhi mikrofon dan pemprosesan telefon.",
-                                style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { requestBlePermissionsAndScan() }) { Text("Imbas DSP") }
-                                OutlinedButton(onClick = { ble.stopScan() }) { Text("Henti") }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text("Peranti ditemui", style = MaterialTheme.typography.titleMedium)
-                            devices.forEach { d ->
-                                OutlinedButton(onClick = { ble.connect(d.second) }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("${d.first} • ${d.second} • ${d.third} dBm")
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium)
-                            LazyColumn(Modifier.weight(1f)) {
-                                items(logs) { line -> Text(line, style = MaterialTheme.typography.bodySmall); HorizontalDivider() }
-                            }
-                            Text("Kawalan tulis DSP kekal dikunci sehingga protokol Stellar disahkan.",
-                                style = MaterialTheme.typography.bodySmall)
+                        when (page) {
+                            "RTA" -> RtaScreen()
+                            "EQ" -> AutoEqScreen()
+                            else -> DspScreen()
                         }
                     }
                 }
@@ -109,21 +82,97 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Composable
+    private fun RtaScreen() {
+        Text("REAL TIME ANALYZER", style = MaterialTheme.typography.titleLarge)
+        Text("Mikrofon telefon • 25 Hz – 18 kHz • 64 jalur spektrum", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(12.dp))
+        RtaGraph(spectrum.toList(), Modifier.fillMaxWidth().height(220.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { requestMicAndStart() }, enabled = !rtaRunning) { Text("MULA ANALISIS") }
+            OutlinedButton(onClick = { stopRta() }, enabled = rtaRunning) { Text("HENTI") }
+        }
+        if (rtaRunning) Text("Analisis sedang berjalan", color = Color(0xFF65D6A3))
+        if (rtaError.isNotBlank()) Text(rtaError, color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(8.dp))
+        Text("Amplitud relatif sahaja, bukan dB SPL terkalibrasi.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun AutoEqScreen() {
+        Text("AUTO EQ • 31 BAND", style = MaterialTheme.typography.titleLarge)
+        Text("Cadangan EQ berdasarkan bacaan RTA terkini", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (1..8).forEach { channel ->
+                FilterChip(selected = selectedChannel == channel, onClick = { selectedChannel = channel },
+                    label = { Text("CH$channel") })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = {
+            autoEq = AutoEqEngine.suggest(spectrum.toList())
+            autoEqReady = true
+        }) { Text("JANA CADANGAN EQ") }
+        if (!autoEqReady) {
+            Text("Mulakan RTA dahulu, kemudian jana cadangan EQ.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text("Cadangan untuk CH$selectedChannel", style = MaterialTheme.typography.titleMedium)
+            Text("Pelarasan dicadangkan dihadkan kepada ±3 dB bagi setiap jalur.",
+                style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.weight(1f)) {
+                items(autoEq.indices.toList()) { index ->
+                    val frequency = listOf(20,25,31,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000)[index]
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("$frequency Hz", style = MaterialTheme.typography.bodySmall)
+                        Text("%+.1f dB".format(autoEq[index]), color = if (autoEq[index] < 0) Color(0xFFFFB86B) else Color(0xFF65D6A3))
+                    }
+                    HorizontalDivider()
+                }
+            }
+            OutlinedButton(onClick = {
+                autoEq = List(31) { 0f }
+                autoEqReady = false
+            }) { Text("RESET CADANGAN") }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Ini cadangan analisis sahaja. Belum dihantar ke DSP. Pengukuran telefon tidak terkalibrasi dan bukan pengganti mikrofon pengukuran.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun DspScreen() {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { requestBlePermissionsAndScan() }) { Text("Imbas DSP") }
+            OutlinedButton(onClick = { ble.stopScan() }) { Text("Henti") }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Peranti ditemui", style = MaterialTheme.typography.titleMedium)
+        devices.forEach { d ->
+            OutlinedButton(onClick = { ble.connect(d.second) }, modifier = Modifier.fillMaxWidth()) {
+                Text("${d.first} • ${d.second} • ${d.third} dBm")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.weight(1f)) {
+            items(logs) { line -> Text(line, style = MaterialTheme.typography.bodySmall); HorizontalDivider() }
+        }
+        Text("Kawalan tulis DSP kekal dikunci sehingga protokol Stellar disahkan.", style = MaterialTheme.typography.bodySmall)
+    }
+
     private fun requestMicAndStart() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            startRta()
-        } else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRta()
+        else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     private fun startRta() {
         rtaError = ""
         rta = RtaEngine(
-            onSpectrum = { values ->
-                runOnUiThread {
-                    values.forEachIndexed { index, value -> spectrum[index] = value }
-                    rtaRunning = true
-                }
-            },
+            onSpectrum = { values -> runOnUiThread {
+                values.forEachIndexed { index, value -> spectrum[index] = value }
+                rtaRunning = true
+            } },
             onError = { message -> runOnUiThread { rtaError = message; rtaRunning = false } }
         )
         rtaRunning = true
@@ -137,9 +186,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestBlePermissionsAndScan() {
-        val needed = if (Build.VERSION.SDK_INT >= 31) {
-            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val needed = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         val missing = needed.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) blePermissionLauncher.launch(missing.toTypedArray()) else ble.startScan()
     }
@@ -162,13 +210,10 @@ private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier) {
             drawLine(Color.DarkGray, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
         }
         values.forEachIndexed { index, value ->
-            val height = (value.coerceIn(0f, 1f) * size.height * 0.94f)
+            val height = value.coerceIn(0f, 1f) * size.height * 0.94f
             val left = index * (barWidth + gap)
-            drawRect(
-                color = Color(0xFF42D6A4),
-                topLeft = Offset(left, size.height - height),
-                size = androidx.compose.ui.geometry.Size(barWidth, height)
-            )
+            drawRect(Color(0xFF42D6A4), Offset(left, size.height - height),
+                androidx.compose.ui.geometry.Size(barWidth, height))
         }
     }
 }
