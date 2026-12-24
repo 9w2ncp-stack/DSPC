@@ -33,17 +33,19 @@ class RtaEngine(
                     AudioFormat.ENCODING_PCM_16BIT
                 )
                 if (minBytes <= 0) throw IllegalStateException("Format mikrofon tidak disokong")
-                val audio = AudioRecord(
-                    MediaRecorder.AudioSource.UNPROCESSED,
-                    sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    maxOf(minBytes, size * 4)
-                )
-                if (audio.state != AudioRecord.STATE_INITIALIZED) {
-                    audio.release()
-                    throw IllegalStateException("Mikrofon gagal dimulakan")
-                }
+                val bufferBytes = maxOf(minBytes, size * 4)
+                // UNPROCESSED is not supported by every Android device; fall back to MIC.
+                val audio = listOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.MIC)
+                    .asSequence()
+                    .map { source ->
+                        AudioRecord(source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT, bufferBytes)
+                    }
+                    .firstOrNull { candidate ->
+                        val ready = candidate.state == AudioRecord.STATE_INITIALIZED
+                        if (!ready) candidate.release()
+                        ready
+                    } ?: throw IllegalStateException("Mikrofon gagal dimulakan pada 44.1 kHz")
                 recorder = audio
                 val buffer = ShortArray(size)
                 audio.startRecording()
@@ -73,11 +75,15 @@ class RtaEngine(
 
     fun stop() {
         running.set(false)
+        // stop() unblocks AudioRecord.read(); the worker owns final release to avoid
+        // racing a second release from the UI thread.
         try { recorder?.stop() } catch (_: Exception) {}
-        worker?.join(500)
+        try { worker?.join(1200) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         worker = null
-        try { recorder?.release() } catch (_: Exception) {}
-        recorder = null
+        if (recorder != null) {
+            try { recorder?.release() } catch (_: Exception) {}
+            recorder = null
+        }
     }
 
     private fun fftSpectrum(input: ShortArray, sampleRate: Int): FloatArray {
