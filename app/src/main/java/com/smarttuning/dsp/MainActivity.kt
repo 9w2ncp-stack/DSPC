@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
     private var autoEq by mutableStateOf(List(31) { 0f })
     private var autoEqReady by mutableStateOf(false)
     private var selectedChannel by mutableIntStateOf(1)
+    private var autoEqTarget by mutableStateOf("Flat")
+    private var autoEqSensitivity by mutableFloatStateOf(1.0f)
+    private var autoEqByChannel by mutableStateOf<Map<Int, List<Float>>>(emptyMap())
+    private var autoEqPrevious by mutableStateOf<List<Float>>(emptyList())
+    private var autoEqExport by mutableStateOf("")
+    private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
     private var crossoverProfile by mutableStateOf("Midbass")
@@ -171,43 +177,88 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun AutoEqScreen() {
-        Text("AUTO EQ • 31 BAND", style = MaterialTheme.typography.titleLarge)
-        Text("Cadangan EQ berdasarkan bacaan RTA terkini", style = MaterialTheme.typography.bodySmall)
+        val frequencies = listOf(20,25,31,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000)
+        Text("AUTO EQ ADVANCED • 31 BAND", style = MaterialTheme.typography.titleLarge)
+        Text("Target curve, cadangan setiap channel, sejarah dan eksport JSON", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..8).forEach { channel ->
-                FilterChip(selected = selectedChannel == channel, onClick = { selectedChannel = channel },
-                    label = { Text("CH$channel") })
+                FilterChip(selected = selectedChannel == channel, onClick = {
+                    selectedChannel = channel
+                    autoEqByChannel[channel]?.let { autoEq = it; autoEqReady = true } ?: run { autoEqReady = false }
+                    autoEqPrevious = emptyList()
+                }, label = { Text("CH$channel") })
             }
         }
         Spacer(Modifier.height(8.dp))
+        Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Flat", "Warm", "Bright").forEach { target ->
+                FilterChip(selected = autoEqTarget == target, onClick = { autoEqTarget = target },
+                    label = { Text(target) })
+            }
+        }
+        Text("Kekuatan cadangan: %.1fx".format(autoEqSensitivity), style = MaterialTheme.typography.bodySmall)
+        Slider(value = autoEqSensitivity, onValueChange = { autoEqSensitivity = it }, valueRange = 0.5f..1.5f)
         Button(onClick = {
-            autoEq = AutoEqEngine.suggest(spectrum.toList())
-            autoEqReady = true
-        }) { Text("JANA CADANGAN EQ") }
+            if (spectrum.any { it > 0f }) {
+                autoEqPrevious = autoEqByChannel[selectedChannel] ?: emptyList()
+                autoEq = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
+                autoEqReady = true
+                autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
+                    .putString("channel_$selectedChannel", JSONArray(autoEq).toString()).apply()
+                autoEqMessage = "Cadangan CH$selectedChannel disimpan pada telefon."
+            } else {
+                autoEqMessage = "Tiada bacaan RTA. Jalankan RTA sebelum menjana EQ."
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("JANA & SIMPAN CADANGAN") }
+        if (autoEqMessage.isNotBlank()) Text(autoEqMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
         if (!autoEqReady) {
-            Text("Mulakan RTA dahulu, kemudian jana cadangan EQ.", style = MaterialTheme.typography.bodyMedium)
+            Text("Pilih channel, jalankan RTA, kemudian jana cadangan.", style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text("Cadangan untuk CH$selectedChannel", style = MaterialTheme.typography.titleMedium)
-            Text("Pelarasan dicadangkan dihadkan kepada ±3 dB bagi setiap jalur.",
-                style = MaterialTheme.typography.bodySmall)
-            LazyColumn(Modifier.fillMaxWidth().height(260.dp)) {
+            Text("Cadangan CH$selectedChannel • $autoEqTarget", style = MaterialTheme.typography.titleMedium)
+            Text("Had setiap band ±3 dB. Nilai ialah titik mula, bukan ukuran terkalibrasi.", style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.fillMaxWidth().height(230.dp)) {
                 items(autoEq.indices.toList()) { index ->
-                    val frequency = listOf(20,25,31,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000)[index]
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("$frequency Hz", style = MaterialTheme.typography.bodySmall)
+                        Text("${frequencies[index]} Hz", style = MaterialTheme.typography.bodySmall)
                         Text("%+.1f dB".format(autoEq[index]), color = if (autoEq[index] < 0) Color(0xFFFFB86B) else Color(0xFF65D6A3))
+                        if (autoEqPrevious.size == 31) {
+                            Text("Δ %+.1f".format(autoEq[index] - autoEqPrevious[index]), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                     HorizontalDivider()
                 }
             }
-            OutlinedButton(onClick = {
-                autoEq = List(31) { 0f }
-                autoEqReady = false
-            }) { Text("RESET CADANGAN") }
+            if (autoEqPrevious.size == 31) Text("Perbandingan Δ menunjukkan perubahan berbanding cadangan sebelumnya.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    autoEq = List(31) { 0f }
+                    autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                    autoEqReady = false
+                    getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
+                        .putString("channel_$selectedChannel", JSONArray(autoEq).toString()).apply()
+                }) { Text("RESET CH") }
+                OutlinedButton(onClick = {
+                    val json = JSONObject()
+                    json.put("format", "DSP-SMART-TUNING-AUTO-EQ")
+                    json.put("version", 2)
+                    json.put("target", autoEqTarget)
+                    json.put("sensitivity", autoEqSensitivity.toDouble())
+                    val channels = JSONObject()
+                    autoEqByChannel.toSortedMap().forEach { (ch, values) -> channels.put("CH$ch", JSONArray(values)) }
+                    json.put("channels", channels)
+                    autoEqExport = json.toString(2)
+                    autoEqMessage = "Eksport JSON tersedia di ruangan teks."
+                }) { Text("EXPORT JSON") }
+            }
+            if (autoEqExport.isNotBlank()) {
+                OutlinedTextField(value = autoEqExport, onValueChange = { autoEqExport = it },
+                    modifier = Modifier.fillMaxWidth(), label = { Text("JSON Auto EQ") }, minLines = 3, maxLines = 6)
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("Ini cadangan analisis sahaja. Belum dihantar ke DSP. Pengukuran telefon tidak terkalibrasi dan bukan pengganti mikrofon pengukuran.", style = MaterialTheme.typography.bodySmall)
+        Text("Cadangan disimpan secara setempat mengikut channel. Warm/Bright ialah bentuk sasaran pilihan pengguna, bukan penilaian kualiti bunyi. Mikrofon telefon tidak terkalibrasi; EQ tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
@@ -421,6 +472,11 @@ class MainActivity : ComponentActivity() {
         json.put("eq", JSONArray(autoEq))
         json.put("eqReady", autoEqReady)
         json.put("selectedChannel", selectedChannel)
+        json.put("autoEqTarget", autoEqTarget)
+        json.put("autoEqSensitivity", autoEqSensitivity.toDouble())
+        val eqChannels = JSONObject()
+        autoEqByChannel.forEach { (ch, values) -> eqChannels.put("CH$ch", JSONArray(values)) }
+        json.put("autoEqByChannel", eqChannels)
         json.put("distances", JSONArray(speakerDistances))
         json.put("crossoverProfile", crossoverProfile)
         json.put("hpf", hpfText)
@@ -458,6 +514,16 @@ class MainActivity : ComponentActivity() {
             if (eq != null && eq.length() == 31) autoEq = List(31) { eq.optDouble(it, 0.0).toFloat() }
             autoEqReady = json.optBoolean("eqReady", false)
             selectedChannel = json.optInt("selectedChannel", 1).coerceIn(1, 8)
+            autoEqTarget = json.optString("autoEqTarget", "Flat").takeIf { it in listOf("Flat", "Warm", "Bright") } ?: "Flat"
+            autoEqSensitivity = json.optDouble("autoEqSensitivity", 1.0).toFloat().coerceIn(0.5f, 1.5f)
+            json.optJSONObject("autoEqByChannel")?.let { channels ->
+                val restored = mutableMapOf<Int, List<Float>>()
+                for (ch in 1..8) {
+                    val arr = channels.optJSONArray("CH$ch")
+                    if (arr != null && arr.length() == 31) restored[ch] = List(31) { arr.optDouble(it, 0.0).toFloat().coerceIn(-3f, 3f) }
+                }
+                autoEqByChannel = restored
+            }
             json.optJSONArray("distances")?.let { a -> if (a.length() == 8) for (i in 0 until 8) speakerDistances[i] = a.optString(i, "0") }
             crossoverProfile = json.optString("crossoverProfile", "Midbass")
             hpfText = json.optString("hpf", "80")
