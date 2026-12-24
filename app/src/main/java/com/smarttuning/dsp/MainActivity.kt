@@ -423,14 +423,20 @@ class MainActivity : ComponentActivity() {
         Text("AUTO EQ ADVANCED • 31 BAND", style = MaterialTheme.typography.titleLarge)
         Text("Target curve, cadangan setiap channel, sejarah dan eksport JSON", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (1..8).forEach { channel ->
                 FilterChip(selected = selectedChannel == channel, onClick = {
                     selectedChannel = channel
-                    autoEqByChannel[channel]?.let { autoEq = it; autoEqReady = true } ?: run { autoEqReady = false }
+                    autoEq = autoEqByChannel[channel] ?: List(31) { 0f }
+                    autoEqReady = true
                     autoEqPrevious = emptyList()
                     eqUndoStack = emptyList()
                     eqRedoStack = emptyList()
+                    val savedPeq = peqChannelSettings[channel]?.getOrNull(peqFilterIndex)
+                    peqFc = savedPeq?.first ?: 1000f
+                    peqGain = savedPeq?.second ?: 0f
+                    peqQ = savedPeq?.third ?: 1f
                 }, label = { Text("CH$channel") })
             }
         }
@@ -452,21 +458,35 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (0..7).forEach { filter ->
-                FilterChip(selected = peqFilterIndex == filter, onClick = { peqFilterIndex = filter },
-                    label = { Text("PEQ ${filter + 1}") })
+                FilterChip(selected = peqFilterIndex == filter, onClick = {
+                    peqFilterIndex = filter
+                    val saved = peqChannelSettings[selectedChannel]?.getOrNull(filter)
+                    peqFc = saved?.first ?: 1000f
+                    peqGain = saved?.second ?: 0f
+                    peqQ = saved?.third ?: 1f
+                    peqMessage = ""
+                }, label = { Text("PEQ ${filter + 1}") })
             }
         }
-        Text("FC • ${peqFc.toInt()} Hz", style = MaterialTheme.typography.labelLarge)
-        Slider(value = peqFc, onValueChange = { peqFc = it }, valueRange = 20f..20000f)
+        Text("FC • ${if (peqFc >= 1000f) "%.2f kHz".format(peqFc / 1000f) else "%.1f Hz".format(peqFc)}",
+            style = MaterialTheme.typography.labelLarge)
+        Slider(
+            value = kotlin.math.log10(peqFc.coerceIn(20f, 20000f)),
+            onValueChange = { peqFc = kotlin.math.pow(10.0, it.toDouble()).toFloat().coerceIn(20f, 20000f) },
+            valueRange = kotlin.math.log10(20f)..kotlin.math.log10(20000f),
+            steps = 99
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("20 Hz", style = MaterialTheme.typography.labelSmall)
             Text("20 kHz", style = MaterialTheme.typography.labelSmall)
         }
         Text("GAIN • ${if (peqGain >= 0) "+" else ""}${"%.1f".format(peqGain)} dB",
             style = MaterialTheme.typography.labelLarge)
-        Slider(value = peqGain, onValueChange = { peqGain = it }, valueRange = -12f..12f)
+        Slider(value = peqGain, onValueChange = { peqGain = kotlin.math.round(it * 10f) / 10f },
+            valueRange = -12f..12f, steps = 239)
         Text("Q • ${"%.2f".format(peqQ)}", style = MaterialTheme.typography.labelLarge)
-        Slider(value = peqQ, onValueChange = { peqQ = it }, valueRange = 0.1f..10f)
+        Slider(value = peqQ, onValueChange = { peqQ = kotlin.math.round(it * 100f) / 100f },
+            valueRange = 0.1f..10f, steps = 989)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 peqFc = 1000f; peqGain = 0f; peqQ = 1f
@@ -476,6 +496,9 @@ class MainActivity : ComponentActivity() {
                     ?: MutableList(8) { Triple(1000f, 0f, 1f) }
                 current[peqFilterIndex] = Triple(peqFc, peqGain, peqQ)
                 peqChannelSettings = peqChannelSettings + (selectedChannel to current.toList())
+                peqFc = current[peqFilterIndex].first
+                peqGain = current[peqFilterIndex].second
+                peqQ = current[peqFilterIndex].third
                 getSharedPreferences("dsp_parametric_eq", MODE_PRIVATE).edit()
                     .putString("channel_$selectedChannel", JSONArray().apply {
                         current.forEach { (fc, gain, q) ->
