@@ -94,6 +94,12 @@ class MainActivity : ComponentActivity() {
     private var measurementMessage by mutableStateOf("")
     private var measurementExport by mutableStateOf("")
     private var masterTuningReport by mutableStateOf("")
+    private var peqGain by mutableFloatStateOf(0f)
+    private var peqQ by mutableFloatStateOf(1.0f)
+    private var peqFc by mutableFloatStateOf(1000f)
+    private var peqFilterIndex by mutableIntStateOf(0)
+    private var peqMessage by mutableStateOf("")
+    private var peqChannelSettings by mutableStateOf<Map<Int, List<Triple<Float, Float, Float>>>>(emptyMap())
     private var homeTreble by mutableFloatStateOf(0.5f)
     private var homeMiddle by mutableFloatStateOf(0.5f)
     private var homeBass by mutableFloatStateOf(0.5f)
@@ -428,6 +434,51 @@ class MainActivity : ComponentActivity() {
             }
         }
         Spacer(Modifier.height(8.dp))
+        Text("PARAMETRIC EQ • MANUAL", style = MaterialTheme.typography.titleMedium)
+        Text("CH$selectedChannel • FC minimum 20 Hz • Gain dan Q boleh dilaras manual.",
+            style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (0..7).forEach { filter ->
+                FilterChip(selected = peqFilterIndex == filter, onClick = { peqFilterIndex = filter },
+                    label = { Text("PEQ ${filter + 1}") })
+            }
+        }
+        Text("FC • ${peqFc.toInt()} Hz", style = MaterialTheme.typography.labelLarge)
+        Slider(value = peqFc, onValueChange = { peqFc = it }, valueRange = 20f..20000f)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("20 Hz", style = MaterialTheme.typography.labelSmall)
+            Text("20 kHz", style = MaterialTheme.typography.labelSmall)
+        }
+        Text("GAIN • ${if (peqGain >= 0) "+" else ""}${"%.1f".format(peqGain)} dB",
+            style = MaterialTheme.typography.labelLarge)
+        Slider(value = peqGain, onValueChange = { peqGain = it }, valueRange = -12f..12f)
+        Text("Q • ${"%.2f".format(peqQ)}", style = MaterialTheme.typography.labelLarge)
+        Slider(value = peqQ, onValueChange = { peqQ = it }, valueRange = 0.1f..10f)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                peqFc = 1000f; peqGain = 0f; peqQ = 1f
+            }, modifier = Modifier.weight(1f)) { Text("RESET FILTER") }
+            Button(onClick = {
+                val current = peqChannelSettings[selectedChannel]?.toMutableList()
+                    ?: MutableList(8) { Triple(1000f, 0f, 1f) }
+                current[peqFilterIndex] = Triple(peqFc, peqGain, peqQ)
+                peqChannelSettings = peqChannelSettings + (selectedChannel to current.toList())
+                getSharedPreferences("dsp_parametric_eq", MODE_PRIVATE).edit()
+                    .putString("channel_$selectedChannel", JSONArray().apply {
+                        current.forEach { (fc, gain, q) ->
+                            put(JSONObject().put("fc", fc.toDouble()).put("gain", gain.toDouble()).put("q", q.toDouble()))
+                        }
+                    }.toString()).apply()
+                peqMessage = "PEQ ${peqFilterIndex + 1} CH$selectedChannel disimpan pada telefon."
+            }, modifier = Modifier.weight(1f)) { Text("SAVE PEQ") }
+        }
+        peqChannelSettings[selectedChannel]?.getOrNull(peqFilterIndex)?.let { saved ->
+            Text("Tersimpan: FC ${saved.first.toInt()} Hz • Gain ${"%+.1f".format(saved.second)} dB • Q ${"%.2f".format(saved.third)}",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (peqMessage.isNotBlank()) Text(peqMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Flat", "Warm", "Bright").forEach { target ->
