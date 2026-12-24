@@ -25,7 +25,12 @@ object CrossoverEngine {
         val v = values.map { it!! }
         if (v.any { it !in 20..20000 }) return ThreeWayCrossoverResult(false, listOf("Frekuensi mesti antara 20 hingga 20000 Hz."))
         if (slope !in listOf(12, 18, 24, 36, 48)) return ThreeWayCrossoverResult(false, listOf("Slope tidak disokong."))
-        val (s, bh, bl, mh, ml, t) = v
+        val s = v[0]
+        val bh = v[1]
+        val bl = v[2]
+        val mh = v[3]
+        val ml = v[4]
+        val t = v[5]
         val messages = mutableListOf<String>()
         if (bh >= bl) messages += "Midbass HPF mesti lebih rendah daripada LPF."
         if (mh >= ml) messages += "Midrange HPF mesti lebih rendah daripada LPF."
