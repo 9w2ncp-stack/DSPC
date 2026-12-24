@@ -11,7 +11,7 @@ import java.util.UUID
  * UUIDs were found in the reference APK; their role on Stellar hardware is unverified.
  */
 class BleDiscoveryManager(
-    context: Context,
+    private val context: Context,
     private val onLog: (String) -> Unit,
     private val onDeviceFound: (String, String, Int) -> Unit
 ) {
@@ -77,7 +77,7 @@ class BleDiscoveryManager(
     fun connect(address: String) {
         val device = adapter?.getRemoteDevice(address) ?: run { onLog("Alamat peranti tidak sah"); return }
         gatt?.close()
-        gatt = device.connectGatt(null, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         onLog("Menyambung ke $address…")
     }
     @SuppressLint("MissingPermission")
