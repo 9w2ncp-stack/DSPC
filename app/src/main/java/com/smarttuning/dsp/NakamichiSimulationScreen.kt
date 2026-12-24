@@ -310,12 +310,14 @@ fun NakamichiSimulationScreen() {
                                     saved[preset] = buildMap {
                                         levels.forEach { (k,v) -> put("L" + k, v) }
                                         delays.forEach { (k,v) -> put("D" + k, v) }
+                                        phases.forEach { (k,v) -> put("P" + k, if (v) 1f else 0f) }
                                         gains.forEach { (k,v) -> put("G" + k, v) }
                                         qValues.forEach { (k,v) -> put("Q" + k, v) }
                                         highPass.forEach { (k,v) -> put("HP" + k, v) }
                                         lowPass.forEach { (k,v) -> put("LP" + k, v) }
                                         highPassSlope.forEach { (k,v) -> put("HPS" + k, v) }
                                         lowPassSlope.forEach { (k,v) -> put("LPS" + k, v) }
+                                        mixerOn.forEach { (k,v) -> put("MO" + k, if (v) 1f else 0f) }
                                         mixerGain.forEach { (k,v) -> put("M" + k, v) }
                                         put("S_MAIN", mainLevel); put("S_SUB", subLevel)
                                         put("S_HIGH", high); put("S_MID", mid); put("S_LOW", low)
@@ -333,7 +335,9 @@ fun NakamichiSimulationScreen() {
                                             key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
                                             key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
                                             key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
+                                            key.startsWith("MO") -> mixerOn[key.removePrefix("MO")] = value >= 0.5f
                                             key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
+                                            key.startsWith("P") -> key.removePrefix("P").toIntOrNull()?.let { phases[it] = value >= 0.5f }
                                             key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
                                             key == "S_SUB" -> subLevel = value.coerceIn(0f, 100f)
                                             key == "S_HIGH" -> high = value.coerceIn(-12f, 12f)
@@ -346,7 +350,7 @@ fun NakamichiSimulationScreen() {
                                 NkButton("DELETE", false, Modifier.weight(1f)) { saved.remove(preset) }
                             }
                             Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
-                            Text(if (saved.containsKey(preset)) "Saved for this session" else "Empty preset", color = NkMuted, fontSize = 11.sp)
+                            Text(if (saved.containsKey(preset)) "Saved locally" else "Empty preset", color = NkMuted, fontSize = 11.sp)
                         }
                         NkButton("Local effect: Flat", false, Modifier.fillMaxWidth()) { }
                         NkSlider("USB", 0f, "0", 0f..100f) { }
