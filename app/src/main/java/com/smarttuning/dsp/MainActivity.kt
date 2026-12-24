@@ -157,140 +157,27 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var advanced by remember { mutableStateOf(false) }
-                var nav by remember { mutableStateOf("CHANNEL") }
-                var mixerTool by remember { mutableStateOf("RTA") }
-                var systemTool by remember { mutableStateOf("PROFILES") }
-                var workflowStep by remember { mutableIntStateOf(1) }
-                Surface(Modifier.fillMaxSize(), color = Color.White) {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            Text(if (advanced) navTitle(nav) else "Home",
-                                style = MaterialTheme.typography.titleLarge, color = Color(0xFF555B60))
-                            if (advanced) TextButton(onClick = { advanced = false }) { Text("⌂ HOME") }
-                            else Text("ⓘ", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
-                        }
-                        HorizontalDivider(color = Color(0xFFE0E3E6))
-                        if (!advanced) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
+                    if (advanced) {
+                        // The Nakamichi-K inspired controller is now the actual primary tuning screen,
+                        // not a hidden sub-page under Mix > DSP Control.
+                        NakamichiSimulationScreen()
+                    } else {
+                        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                            Row(
+                                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge, color = Color(0xFF555B60))
+                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            }
+                            HorizontalDivider(color = Color(0xFFE0E3E6))
                             HomeScreen(
                                 onAdvanced = { advanced = true },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") }
                             )
-                        } else {
-                            Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White) {
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                    Text("PANDUAN TUNING • LANGKAH ${workflowStep}/10",
-                                        style = MaterialTheme.typography.labelLarge, color = Color(0xFF168FBF))
-                                    Spacer(Modifier.height(6.dp))
-                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        val workflow = listOf(
-                                            "Sambung DSP", "Channel", "Crossover", "Delay", "Phase",
-                                            "RTA", "EQ", "Mixer", "Analisis", "Simpan"
-                                        )
-                                        workflow.forEachIndexed { index, label ->
-                                            FilterChip(
-                                                selected = workflowStep == index + 1,
-                                                onClick = {
-                                                    workflowStep = index + 1
-                                                    when (index + 1) {
-                                                        1 -> { nav = "MIX"; mixerTool = "BLE" }
-                                                        2, 3 -> nav = "CHANNEL"
-                                                        4 -> nav = "DELAY"
-                                                        5 -> { nav = "MIX"; mixerTool = "PHASE" }
-                                                        6 -> { nav = "MIX"; mixerTool = "RTA" }
-                                                        7 -> nav = "EQ"
-                                                        8 -> { nav = "MIX"; mixerTool = "MASTER" }
-                                                        9 -> { nav = "MIX"; mixerTool = "MEASURE" }
-                                                        10 -> { nav = "PRESETS"; systemTool = "PROFILES" }
-                                                    }
-                                                },
-                                                label = { Text("${index + 1}. $label", fontSize = 11.sp) }
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        when (workflowStep) {
-                                            1 -> "Sambungkan dan semak peranti DSP."
-                                            2 -> "Tetapkan peranan dan kedudukan lapan output."
-                                            3 -> "Semak tetapan HPF, LPF dan cerun crossover."
-                                            4 -> "Masukkan jarak speaker untuk kiraan time alignment."
-                                            5 -> "Semak polariti setiap saluran."
-                                            6 -> "Jalankan RTA menggunakan mikrofon telefon."
-                                            7 -> "Laraskan Graphic EQ, Parametric EQ atau cadangan Auto EQ."
-                                            8 -> "Semak kawalan mixer dan laporan master."
-                                            9 -> "Bandingkan bacaan sebelum dan selepas."
-                                            else -> "Simpan profil tuning setempat dan buat semakan akhir."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFF777F86)
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    when (nav) {
-                                        "CHANNEL" -> {
-                                            Text("CHANNEL • 8 OUTPUT", style = MaterialTheme.typography.titleLarge)
-                                            ChannelSetupScreen()
-                                            CrossoverScreen()
-                                        }
-                                        "EQ" -> AutoEqScreen()
-                                        "DELAY" -> TimeAlignmentScreen()
-                                        "MIX" -> {
-                                            Text("MIX", style = MaterialTheme.typography.titleLarge)
-                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                listOf("RTA" to "RTA", "XOVER" to "Crossover", "PHASE" to "Phase",
-                                                    "MEASURE" to "Measure", "MASTER" to "Master", "BLE" to "Bluetooth",
-                                                    "NAKAMICHI" to "DSP Control").forEach { item ->
-                                                    FilterChip(selected = mixerTool == item.first, onClick = { mixerTool = item.first },
-                                                        label = { Text(item.second, fontSize = 11.sp) })
-                                                }
-                                            }
-                                            when (mixerTool) {
-                                                "XOVER" -> CrossoverScreen()
-                                                "PHASE" -> PolarityScreen()
-                                                "MEASURE" -> MeasurementLabScreen()
-                                                "MASTER" -> MasterTuningScreen()
-                                                "BLE" -> DspScreen()
-                                                "NAKAMICHI" -> NakamichiSimulationScreen()
-                                                else -> RtaScreen()
-                                            }
-                                        }
-                                        "PRESETS" -> {
-                                            Text("PRESETS", style = MaterialTheme.typography.titleLarge)
-                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                                                FilterChip(selected = systemTool == "PROFILES",
-                                                    onClick = { systemTool = "PROFILES" }, label = { Text("Local Preset") })
-                                                FilterChip(selected = systemTool == "SETUP",
-                                                    onClick = { systemTool = "SETUP" }, label = { Text("Channel Setup") })
-                                            }
-                                            if (systemTool == "SETUP") ChannelSetupScreen() else ProfileManagerScreen()
-                                        }
-                                    }
-                                }
-                            }
-                            NavigationBar(Modifier.fillMaxWidth().height(76.dp),
-                                containerColor = Color(0xFF292929), contentColor = Color.White, tonalElevation = 0.dp) {
-                                val destinations = listOf(
-                                    Triple("CHANNEL", "Channel", Icons.Filled.Tune),
-                                    Triple("EQ", "EQ", Icons.Filled.Equalizer),
-                                    Triple("DELAY", "Delay", Icons.Filled.Settings),
-                                    Triple("MIX", "Mix", Icons.Filled.SettingsInputComponent),
-                                    Triple("PRESETS", "Presets", Icons.Filled.Settings)
-                                )
-                                destinations.forEach { item ->
-                                    NavigationBarItem(selected = nav == item.first, onClick = { nav = item.first },
-                                        icon = { Icon(item.third, contentDescription = item.second, modifier = Modifier.size(23.dp)) },
-                                        label = { Text(item.second, fontSize = 11.sp, maxLines = 1) },
-                                        alwaysShowLabel = true,
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = Color(0xFF19B5E5), selectedTextColor = Color.White,
-                                            unselectedIconColor = Color.White, unselectedTextColor = Color.White,
-                                            indicatorColor = Color(0xFF3A3A3A)))
-                                }
-                            }
                         }
                     }
                 }
