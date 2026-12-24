@@ -14,6 +14,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONObject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,28 +36,94 @@ private val NkMuted = Color(0xFFB7BABE)
 /** Nakamichi-K inspired local interface. Hardware writes remain disabled until protocol verification. */
 @Composable
 fun NakamichiSimulationScreen() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("nakamichi_local_profiles_v1", android.content.Context.MODE_PRIVATE) }
+    val restored = remember(prefs) {
+        runCatching { JSONObject(prefs.getString("screen_state", "{}") ?: "{}") }.getOrElse { JSONObject() }
+    }
+    fun restoredFloat(key: String, default: Float) = restored.optDouble(key, default.toDouble()).toFloat()
+    fun restoredInt(key: String, default: Int) = restored.optInt(key, default)
+    fun restoredString(key: String, default: String) = restored.optString(key, default)
+    fun restoredBoolean(key: String, default: Boolean) = restored.optBoolean(key, default)
+    fun floatMap(key: String): Map<String, Float> {
+        val source = restored.optJSONObject(key) ?: return emptyMap()
+        return source.keys().asSequence().mapNotNull { k ->
+            val value = source.optDouble(k, Double.NaN)
+            if (value.isFinite()) k to value.toFloat() else null
+        }.toMap()
+    }
+    fun booleanMap(key: String): Map<String, Boolean> {
+        val source = restored.optJSONObject(key) ?: return emptyMap()
+        return source.keys().asSequence().associateWith { source.optBoolean(it, false) }
+    }
+    fun savedPresets(): Map<Int, Map<String, Float>> {
+        val source = restored.optJSONObject("savedPresets") ?: return emptyMap()
+        return source.keys().asSequence().mapNotNull { slot ->
+            val values = source.optJSONObject(slot) ?: return@mapNotNull null
+            val parsed = values.keys().asSequence().mapNotNull { k ->
+                val value = values.optDouble(k, Double.NaN)
+                if (value.isFinite()) k to value.toFloat() else null
+            }.toMap()
+            slot.toIntOrNull()?.let { it to parsed }
+        }.toMap()
+    }
     var brand by remember { mutableStateOf("NAKAMICHI") }
     var model by remember { mutableStateOf("NDSK4085AU") }
     var page by remember { mutableStateOf("HOME") }
-    var channel by remember { mutableIntStateOf(1) }
-    var preset by remember { mutableIntStateOf(1) }
-    var delayUnit by remember { mutableStateOf("MS") }
-    var noiseGate by remember { mutableStateOf(false) }
-    var mainLevel by remember { mutableFloatStateOf(66f) }
-    var subLevel by remember { mutableFloatStateOf(60f) }
-    var high by remember { mutableFloatStateOf(0f) }
-    var mid by remember { mutableFloatStateOf(0f) }
-    var low by remember { mutableFloatStateOf(0f) }
-    var band by remember { mutableIntStateOf(0) }
-    var filterMode by remember { mutableStateOf("PEQ") }
-    val levels = remember { mutableStateMapOf<Int, Float>() }
-    val delays = remember { mutableStateMapOf<Int, Float>() }
-    val phases = remember { mutableStateMapOf<Int, Boolean>() }
-    val gains = remember { mutableStateMapOf<String, Float>() }
-    val qValues = remember { mutableStateMapOf<String, Float>() }
-    val mixerOn = remember { mutableStateMapOf<String, Boolean>() }
-    val mixerGain = remember { mutableStateMapOf<String, Float>() }
-    val saved = remember { mutableStateMapOf<Int, Map<String, Float>>() }
+    var channel by remember { mutableIntStateOf(restoredInt("channel", 1).coerceIn(1, 8)) }
+    var preset by remember { mutableIntStateOf(restoredInt("preset", 1).coerceIn(1, 6)) }
+    var delayUnit by remember { mutableStateOf(restoredString("delayUnit", "MS").takeIf { it in listOf("MS", "CM", "INCH") } ?: "MS") }
+    var noiseGate by remember { mutableStateOf(restoredBoolean("noiseGate", false)) }
+    var mainLevel by remember { mutableFloatStateOf(restoredFloat("mainLevel", 66f).coerceIn(0f, 100f)) }
+    var subLevel by remember { mutableFloatStateOf(restoredFloat("subLevel", 60f).coerceIn(0f, 100f)) }
+    var high by remember { mutableFloatStateOf(restoredFloat("high", 0f).coerceIn(-12f, 12f)) }
+    var mid by remember { mutableFloatStateOf(restoredFloat("mid", 0f).coerceIn(-12f, 12f)) }
+    var low by remember { mutableFloatStateOf(restoredFloat("low", 0f).coerceIn(-12f, 12f)) }
+    var band by remember { mutableIntStateOf(restoredInt("band", 0).coerceIn(0, 30)) }
+    var filterMode by remember { mutableStateOf(restoredString("filterMode", "PEQ")) }
+    val levels = remember { mutableStateMapOf<Int, Float>().apply { floatMap("levels").forEach { (k,v) -> k.toIntOrNull()?.let { put(it, v.coerceIn(0f, 100f)) } } } }
+    val delays = remember { mutableStateMapOf<Int, Float>().apply { floatMap("delays").forEach { (k,v) -> k.toIntOrNull()?.let { put(it, v.coerceIn(0f, 20f)) } } } }
+    val phases = remember { mutableStateMapOf<Int, Boolean>().apply { booleanMap("phases").forEach { (k,v) -> k.toIntOrNull()?.let { put(it, v) } } } }
+    val gains = remember { mutableStateMapOf<String, Float>().apply { floatMap("gains").forEach { (k,v) -> put(k, v.coerceIn(-20f, 20f)) } } }
+    val qValues = remember { mutableStateMapOf<String, Float>().apply { floatMap("qValues").forEach { (k,v) -> put(k, v.coerceIn(0.1f, 20f)) } } }
+    val mixerOn = remember { mutableStateMapOf<String, Boolean>().apply { booleanMap("mixerOn").forEach { (k,v) -> put(k, v) } } }
+    val mixerGain = remember { mutableStateMapOf<String, Float>().apply { floatMap("mixerGain").forEach { (k,v) -> put(k, v.coerceIn(-60f, 12f)) } } }
+    val saved = remember { mutableStateMapOf<Int, Map<String, Float>>().apply { putAll(savedPresets()) } }
+
+    // Save every local edit so the configuration survives app restarts and APK upgrades.
+    LaunchedEffect(channel, preset, delayUnit, noiseGate, mainLevel, subLevel, high, mid, low, band,
+        filterMode, levels.toMap(), delays.toMap(), phases.toMap(), gains.toMap(), qValues.toMap(),
+        mixerOn.toMap(), mixerGain.toMap(), saved.toMap()) {
+        val root = JSONObject()
+            .put("channel", channel).put("preset", preset).put("delayUnit", delayUnit)
+            .put("noiseGate", noiseGate).put("mainLevel", mainLevel).put("subLevel", subLevel)
+            .put("high", high).put("mid", mid).put("low", low).put("band", band).put("filterMode", filterMode)
+        fun addFloatMap(key: String, values: Map<*, Float>) {
+            val obj = JSONObject()
+            values.forEach { (k, v) -> obj.put(k.toString(), v.toDouble()) }
+            root.put(key, obj)
+        }
+        fun addBooleanMap(key: String, values: Map<*, Boolean>) {
+            val obj = JSONObject()
+            values.forEach { (k, v) -> obj.put(k.toString(), v) }
+            root.put(key, obj)
+        }
+        addFloatMap("levels", levels.toMap())
+        addFloatMap("delays", delays.toMap())
+        addBooleanMap("phases", phases.toMap())
+        addFloatMap("gains", gains.toMap())
+        addFloatMap("qValues", qValues.toMap())
+        addBooleanMap("mixerOn", mixerOn.toMap())
+        addFloatMap("mixerGain", mixerGain.toMap())
+        val presetObject = JSONObject()
+        saved.forEach { (slot, values) ->
+            val valuesObject = JSONObject()
+            values.forEach { (key, value) -> valuesObject.put(key, value.toDouble()) }
+            presetObject.put(slot.toString(), valuesObject)
+        }
+        root.put("savedPresets", presetObject)
+        prefs.edit().putString("screen_state", root.toString()).apply()
+    }
 
     Column(Modifier.fillMaxSize().background(NkBg)) {
         Row(Modifier.fillMaxWidth().background(NkPanel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -111,25 +179,25 @@ fun NakamichiSimulationScreen() {
                             listOf("MS", "CM", "INCH").forEach { u -> NkButton(u, delayUnit == u, Modifier.width(70.dp)) { delayUnit = u } }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            NkChannelCard(1, "FL-Full", channel) { channel = it }
-                            NkChannelCard(2, "FR-Full", channel) { channel = it }
+                            NkChannelCard(1, "FL-Full", channel, levels[1] ?: 60f, delays[1] ?: 0f) { channel = it }
+                            NkChannelCard(2, "FR-Full", channel, levels[2] ?: 60f, delays[2] ?: 0f) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            NkChannelCard(3, "RL-Full", channel) { channel = it }
+                            NkChannelCard(3, "RL-Full", channel, levels[3] ?: 60f, delays[3] ?: 0f) { channel = it }
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("CAR", color = Color(0xFF70757B), fontSize = 35.sp)
                                 Text("TIME ALIGNMENT", color = NkMuted, fontSize = 9.sp)
                             }
-                            NkChannelCard(4, "RR-Full", channel) { channel = it }
+                            NkChannelCard(4, "RR-Full", channel, levels[4] ?: 60f, delays[4] ?: 0f) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            NkChannelCard(5, "L-Subwoofer", channel) { channel = it }
-                            NkChannelCard(6, "R-Subwoofer", channel) { channel = it }
+                            NkChannelCard(5, "L-Subwoofer", channel, levels[5] ?: 60f, delays[5] ?: 0f) { channel = it }
+                            NkChannelCard(6, "R-Subwoofer", channel, levels[6] ?: 60f, delays[6] ?: 0f) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            NkChannelCard(7, "NULL", channel) { channel = it }
+                            NkChannelCard(7, "NULL", channel, levels[7] ?: 60f, delays[7] ?: 0f) { channel = it }
                             NkButton("LINK", false, Modifier.width(100.dp)) { }
-                            NkChannelCard(8, "NULL", channel) { channel = it }
+                            NkChannelCard(8, "NULL", channel, levels[8] ?: 60f, delays[8] ?: 0f) { channel = it }
                         }
                         NkSlider("LEVEL CH" + channel, levels[channel] ?: 60f, "0–100", 0f..100f) { levels[channel] = it }
                         NkSlider("DELAY CH" + channel, delays[channel] ?: 0f, delayUnit, 0f..20f) { delays[channel] = it }
@@ -270,12 +338,12 @@ private fun NkSmallDial(label: String, value: Float, onChange: (Float) -> Unit) 
 }
 
 @Composable
-private fun NkChannelCard(ch: Int, name: String, selected: Int, onClick: (Int) -> Unit) {
+private fun NkChannelCard(ch: Int, name: String, selected: Int, level: Float, delayMs: Float, onClick: (Int) -> Unit) {
     Column(Modifier.width(94.dp).background(NkBlack).border(1.dp, if (selected == ch) NkRed else Color(0xFF62666B)).padding(4.dp)) {
         NkButton("CH" + ch, selected == ch, Modifier.fillMaxWidth()) { onClick(ch) }
         Text(name, color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp))
-        Text("60", color = NkWhite, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Text("0.000MS", color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        Text("%.0f".format(level), color = NkWhite, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("%.3fMS".format(delayMs), color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
     }
 }
 
