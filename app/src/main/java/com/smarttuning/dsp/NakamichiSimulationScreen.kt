@@ -86,6 +86,10 @@ fun NakamichiSimulationScreen() {
     val phases = remember { mutableStateMapOf<Int, Boolean>().apply { booleanMap("phases").forEach { (k,v) -> k.toIntOrNull()?.let { put(it, v) } } } }
     val gains = remember { mutableStateMapOf<String, Float>().apply { floatMap("gains").forEach { (k,v) -> put(k, v.coerceIn(-20f, 20f)) } } }
     val qValues = remember { mutableStateMapOf<String, Float>().apply { floatMap("qValues").forEach { (k,v) -> put(k, v.coerceIn(0.1f, 20f)) } } }
+    val highPass = remember { mutableStateMapOf<String, Float>().apply { floatMap("highPass").forEach { (k,v) -> put(k, v.coerceIn(20f, 1000f)) } } }
+    val lowPass = remember { mutableStateMapOf<String, Float>().apply { floatMap("lowPass").forEach { (k,v) -> put(k, v.coerceIn(1000f, 20000f)) } } }
+    val highPassSlope = remember { mutableStateMapOf<String, Float>().apply { floatMap("highPassSlope").forEach { (k,v) -> put(k, v.coerceIn(6f, 48f)) } } }
+    val lowPassSlope = remember { mutableStateMapOf<String, Float>().apply { floatMap("lowPassSlope").forEach { (k,v) -> put(k, v.coerceIn(6f, 48f)) } } }
     val mixerOn = remember { mutableStateMapOf<String, Boolean>().apply { booleanMap("mixerOn").forEach { (k,v) -> put(k, v) } } }
     val mixerGain = remember { mutableStateMapOf<String, Float>().apply { floatMap("mixerGain").forEach { (k,v) -> put(k, v.coerceIn(-60f, 12f)) } } }
     val saved = remember { mutableStateMapOf<Int, Map<String, Float>>().apply { putAll(savedPresets()) } }
@@ -93,6 +97,7 @@ fun NakamichiSimulationScreen() {
     // Save every local edit so the configuration survives app restarts and APK upgrades.
     LaunchedEffect(channel, preset, delayUnit, noiseGate, mainLevel, subLevel, high, mid, low, band,
         filterMode, levels.toMap(), delays.toMap(), phases.toMap(), gains.toMap(), qValues.toMap(),
+        highPass.toMap(), lowPass.toMap(), highPassSlope.toMap(), lowPassSlope.toMap(),
         mixerOn.toMap(), mixerGain.toMap(), saved.toMap()) {
         val root = JSONObject()
             .put("channel", channel).put("preset", preset).put("delayUnit", delayUnit)
@@ -113,6 +118,10 @@ fun NakamichiSimulationScreen() {
         addBooleanMap("phases", phases.toMap())
         addFloatMap("gains", gains.toMap())
         addFloatMap("qValues", qValues.toMap())
+        addFloatMap("highPass", highPass.toMap())
+        addFloatMap("lowPass", lowPass.toMap())
+        addFloatMap("highPassSlope", highPassSlope.toMap())
+        addFloatMap("lowPassSlope", lowPassSlope.toMap())
         addBooleanMap("mixerOn", mixerOn.toMap())
         addFloatMap("mixerGain", mixerGain.toMap())
         val presetObject = JSONObject()
@@ -211,9 +220,23 @@ fun NakamichiSimulationScreen() {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf("Reset", "PEQ", "Bypass").forEach { NkButton(it, filterMode == it, Modifier.weight(1f)) { filterMode = it } }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            NkFilter("HP", "20Hz")
-                            NkFilter("LP", "20.0kHz")
+                        val crossoverKey = channel.toString()
+                        val hp = highPass[crossoverKey] ?: 20f
+                        val lp = lowPass[crossoverKey] ?: 20000f
+                        val hpSlope = highPassSlope[crossoverKey] ?: 24f
+                        val lpSlope = lowPassSlope[crossoverKey] ?: 24f
+                        Text("CROSSOVER • CH$channel", color = NkWhite, fontWeight = FontWeight.Bold)
+                        NkSlider("HIGH-PASS FILTER", hp, "Hz", 20f..1000f) { highPass[crossoverKey] = it }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(6f, 12f, 18f, 24f, 36f, 48f).forEach { slope ->
+                                NkButton("${slope.toInt()}dB", hpSlope == slope, Modifier.weight(1f)) { highPassSlope[crossoverKey] = slope }
+                            }
+                        }
+                        NkSlider("LOW-PASS FILTER", lp, "Hz", 1000f..20000f) { lowPass[crossoverKey] = it }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(6f, 12f, 18f, 24f, 36f, 48f).forEach { slope ->
+                                NkButton("${slope.toInt()}dB", lpSlope == slope, Modifier.weight(1f)) { lowPassSlope[crossoverKey] = slope }
+                            }
                         }
                         val freq = NakamichiNDSK4085AU.eqFrequenciesHz.getOrElse(band) { 1000 }
                         Text("BAND " + (band + 1) + "     " + freq + " Hz", color = NkWhite, fontWeight = FontWeight.Bold)
@@ -257,6 +280,10 @@ fun NakamichiSimulationScreen() {
                                         delays.forEach { (k,v) -> put("D" + k, v) }
                                         gains.forEach { (k,v) -> put("G" + k, v) }
                                         qValues.forEach { (k,v) -> put("Q" + k, v) }
+                                        highPass.forEach { (k,v) -> put("HP" + k, v) }
+                                        lowPass.forEach { (k,v) -> put("LP" + k, v) }
+                                        highPassSlope.forEach { (k,v) -> put("HPS" + k, v) }
+                                        lowPassSlope.forEach { (k,v) -> put("LPS" + k, v) }
                                         mixerGain.forEach { (k,v) -> put("M" + k, v) }
                                         put("S_MAIN", mainLevel); put("S_SUB", subLevel)
                                         put("S_HIGH", high); put("S_MID", mid); put("S_LOW", low)
@@ -269,6 +296,10 @@ fun NakamichiSimulationScreen() {
                                             key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
                                             key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
                                             key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
+                                            key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
+                                            key.startsWith("LPS") -> lowPassSlope[key.removePrefix("LPS")] = value.coerceIn(6f, 48f)
+                                            key.startsWith("HP") -> highPass[key.removePrefix("HP")] = value.coerceIn(20f, 1000f)
+                                            key.startsWith("LP") -> lowPass[key.removePrefix("LP")] = value.coerceIn(1000f, 20000f)
                                             key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
                                             key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
                                             key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
