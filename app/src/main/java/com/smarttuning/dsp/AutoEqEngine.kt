@@ -48,7 +48,7 @@ object AutoEqEngine {
         val scale = sensitivity.coerceIn(0.5f, 1.5f)
         return smoothed.mapIndexed { index, level ->
             val correction = (average - level) * 8f * scale + targetOffsets[index]
-            ((correction.coerceIn(-3f, 3f) * 2f).roundToInt() / 2f)
+            ((correction.coerceIn(-3f, 3f) * 10f).roundToInt() / 10f)
         }
     }
 }
