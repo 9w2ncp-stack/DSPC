@@ -41,6 +41,10 @@ class MainActivity : ComponentActivity() {
     private var autoEqSensitivity by mutableFloatStateOf(1.0f)
     private var autoEqByChannel by mutableStateOf<Map<Int, List<Float>>>(emptyMap())
     private var autoEqPrevious by mutableStateOf<List<Float>>(emptyList())
+    private var eqCopyTargetChannel by mutableIntStateOf(2)
+    private var eqSnapshotA by mutableStateOf<List<Float>>(emptyList())
+    private var eqSnapshotB by mutableStateOf<List<Float>>(emptyList())
+    private var eqCompareMessage by mutableStateOf("")
     private var autoEqExport by mutableStateOf("")
     private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
@@ -106,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("BUILD #25 • MANUAL EQ EDITOR + AUTO EQ", style = MaterialTheme.typography.labelSmall)
+                        Text("DSP MEGA UPGRADE • EQ TOOLS", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
@@ -242,6 +246,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (autoEqPrevious.size == 31) Text("Perbandingan Δ menunjukkan perubahan berbanding cadangan sebelumnya.", style = MaterialTheme.typography.bodySmall)
+            Text("EQ CHANNEL TOOLS", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..8).filter { it != selectedChannel }.forEach { channel ->
+                    FilterChip(selected = eqCopyTargetChannel == channel, onClick = { eqCopyTargetChannel = channel },
+                        label = { Text("CH$channel") })
+                }
+            }
+            OutlinedButton(onClick = {
+                autoEqByChannel = autoEqByChannel + (eqCopyTargetChannel to autoEq.toList())
+                getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
+                    .putString("channel_$eqCopyTargetChannel", JSONArray(autoEq).toString()).apply()
+                eqCompareMessage = "EQ CH$selectedChannel disalin ke CH$eqCopyTargetChannel."
+            }, modifier = Modifier.fillMaxWidth()) { Text("COPY EQ KE CH$eqCopyTargetChannel") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { eqSnapshotA = autoEq.toList(); eqCompareMessage = "Snapshot A disimpan." }) { Text("SIMPAN A") }
+                OutlinedButton(onClick = { eqSnapshotB = autoEq.toList(); eqCompareMessage = "Snapshot B disimpan." }) { Text("SIMPAN B") }
+            }
+            if (eqSnapshotA.size == 31 && eqSnapshotB.size == 31) {
+                val meanDelta = eqSnapshotA.indices.map { kotlin.math.abs(eqSnapshotB[it] - eqSnapshotA[it]) }.average()
+                Text("A/B Compare • purata beza %.2f dB".format(meanDelta), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { autoEq = eqSnapshotA.toList(); autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq) }) {
+                    Text("PULIHKAN SNAPSHOT A")
+                }
+            }
+            if (eqCompareMessage.isNotBlank()) Text(eqCompareMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
             Text("PELARASAN MANUAL • langkah 0.1 dB • had ±3 dB", style = MaterialTheme.typography.labelLarge)
             OutlinedButton(onClick = {
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
