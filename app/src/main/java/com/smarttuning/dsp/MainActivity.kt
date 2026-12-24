@@ -604,8 +604,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         Text("Cadangan disimpan secara setempat mengikut channel. Warm/Bright ialah bentuk sasaran pilihan pengguna, bukan penilaian kualiti bunyi. Mikrofon telefon tidak terkalibrasi; EQ tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
+        }
     }
-
 
     @Composable
     private fun TimeAlignmentScreen() {
