@@ -209,7 +209,17 @@ fun NakamichiSimulationScreen() {
                             NkChannelCard(8, "NULL", channel, levels[8] ?: 60f, delays[8] ?: 0f) { channel = it }
                         }
                         NkSlider("LEVEL CH" + channel, levels[channel] ?: 60f, "0–100", 0f..100f) { levels[channel] = it }
-                        NkSlider("DELAY CH" + channel, delays[channel] ?: 0f, delayUnit, 0f..20f) { delays[channel] = it }
+                        val delayUnitModel = when (delayUnit) {
+                            "CM" -> DelayUnit.CENTIMETERS
+                            "INCH" -> DelayUnit.INCHES
+                            else -> DelayUnit.MILLISECONDS
+                        }
+                        val delayMs = (delays[channel] ?: 0f).coerceIn(0f, 20f)
+                        val displayedDelay = NakamichiDelayConverter.fromMilliseconds(delayMs.toDouble(), delayUnitModel).toFloat()
+                        val displayedMax = NakamichiDelayConverter.fromMilliseconds(20.0, delayUnitModel).toFloat()
+                        NkSlider("DELAY CH" + channel, displayedDelay, delayUnit, 0f..displayedMax) { displayed ->
+                            delays[channel] = NakamichiDelayConverter.toMilliseconds(displayed.toDouble(), delayUnitModel).toFloat().coerceIn(0f, 20f)
+                        }
                         NkButton(if (phases[channel] == true) "PHASE 180°" else "PHASE 0°", phases[channel] == true, Modifier.fillMaxWidth()) { phases[channel] = phases[channel] != true }
                     }
                     "EQ" -> {
@@ -293,13 +303,13 @@ fun NakamichiSimulationScreen() {
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
                                     saved[preset]?.forEach { (key, value) ->
                                         when {
-                                            key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
-                                            key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
-                                            key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
                                             key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
                                             key.startsWith("LPS") -> lowPassSlope[key.removePrefix("LPS")] = value.coerceIn(6f, 48f)
                                             key.startsWith("HP") -> highPass[key.removePrefix("HP")] = value.coerceIn(20f, 1000f)
                                             key.startsWith("LP") -> lowPass[key.removePrefix("LP")] = value.coerceIn(1000f, 20000f)
+                                            key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
+                                            key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
+                                            key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
                                             key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
                                             key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
                                             key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
