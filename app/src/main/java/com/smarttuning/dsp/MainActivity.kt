@@ -1313,11 +1313,17 @@ class MainActivity : ComponentActivity() {
 
     private fun startRta() {
         rtaError = ""
+        rtaAverageValues = List(64) { 0f }
         rta = RtaEngine(
             onSpectrum = { values -> runOnUiThread {
-                values.forEachIndexed { index, value ->
-                    spectrum[index] = value
-                    if (value > rtaPeakHold[index]) rtaPeakHold[index] = value
+                val alpha = (0.10f + rtaAverageStrength * 0.80f).coerceIn(0.10f, 0.90f)
+                val previous = rtaAverageValues
+                rtaAverageValues = values.mapIndexed { index, value ->
+                    if (previous[index] <= 0f) value else previous[index] * (1f - alpha) + value * alpha
+                }
+                rtaAverageValues.forEachIndexed { index, averaged ->
+                    spectrum[index] = averaged
+                    if (averaged > rtaPeakHold[index]) rtaPeakHold[index] = averaged
                 }
                 rtaRunning = true
             } },
