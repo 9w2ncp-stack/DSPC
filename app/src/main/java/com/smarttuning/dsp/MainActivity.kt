@@ -126,162 +126,119 @@ class MainActivity : ComponentActivity() {
             }
         )
         setContent {
-            val dspColors = darkColorScheme(
-                primary = Color(0xFF36D6C3),
-                onPrimary = Color(0xFF062522),
-                secondary = Color(0xFF70A7FF),
-                background = Color(0xFF080D12),
-                surface = Color(0xFF111A22),
-                surfaceVariant = Color(0xFF1A2732),
-                onSurface = Color(0xFFEAF2F7),
-                onSurfaceVariant = Color(0xFFA9BAC7)
+            val dspColors = lightColorScheme(
+                primary = Color(0xFF19A9DF),
+                onPrimary = Color.White,
+                secondary = Color(0xFF168FBF),
+                background = Color.White,
+                surface = Color.White,
+                surfaceVariant = Color(0xFFF2F4F6),
+                onSurface = Color(0xFF20252A),
+                onSurfaceVariant = Color(0xFF777F86),
+                outline = Color(0xFF42484D)
             )
             MaterialTheme(colorScheme = dspColors) {
-                var page by remember { mutableStateOf("DSP") }
                 var nav by remember { mutableStateOf("CHANNEL") }
-                var mixerTool by remember { mutableStateOf("XOVER") }
-                var systemTool by remember { mutableStateOf("SETUP") }
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(
-                        Modifier.fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
+                var mixerTool by remember { mutableStateOf("RTA") }
+                var systemTool by remember { mutableStateOf("PROFILES") }
+                Surface(Modifier.fillMaxSize(), color = Color.White) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge)
-                                Text("STELLAR • 8 CHANNEL WORKSPACE", style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary)
-                            }
-                            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Text("PRO", Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge,
+                                color = Color(0xFF555B60))
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Tetapan",
+                                    tint = MaterialTheme.colorScheme.primary)
+                                Text("ⓘ", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            Modifier.fillMaxWidth().weight(1f),
-                            shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                        HorizontalDivider(color = Color(0xFFE0E3E6))
+                        Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White) {
+                            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 when (nav) {
-                                    "CHANNEL" -> DspScreen()
-                                    "EQ" -> AutoEqScreen()
-                                    "MIXER" -> {
-                                        Text("MIXER CONTROL CENTER", style = MaterialTheme.typography.titleMedium)
-                                        Text("Pilih modul pemprosesan audio 8-channel", style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Spacer(Modifier.height(10.dp))
-                                        val mixerItems = listOf(
-                                            Triple("XOVER", "Crossover", "HPF • LPF • Slope"),
-                                            Triple("ALIGN", "Time Alignment", "Jarak speaker • Delay"),
-                                            Triple("PHASE", "Phase", "Semakan polariti channel")
-                                        )
-                                        mixerItems.chunked(2).forEach { rowItems ->
-                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                rowItems.forEach { item ->
-                                                    val selected = mixerTool == item.first
-                                                    Surface(
-                                                        onClick = { mixerTool = item.first },
-                                                        selected = selected,
-                                                        modifier = Modifier.weight(1f).height(104.dp),
-                                                        shape = MaterialTheme.shapes.large,
-                                                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                                            else MaterialTheme.colorScheme.surfaceVariant
-                                                    ) {
-                                                        Column(Modifier.fillMaxSize().padding(12.dp),
-                                                            verticalArrangement = Arrangement.Center) {
-                                                            Icon(
-                                                                when (item.first) {
-                                                                    "XOVER" -> Icons.Filled.SettingsInputComponent
-                                                                    "ALIGN" -> Icons.Filled.Tune
-                                                                    else -> Icons.Filled.GraphicEq
-                                                                },
-                                                                contentDescription = item.second,
-                                                                tint = if (selected) MaterialTheme.colorScheme.primary
-                                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                modifier = Modifier.size(25.dp)
-                                                            )
-                                                            Spacer(Modifier.height(5.dp))
-                                                            Text(item.second, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                                            Text(item.third, style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            Spacer(Modifier.height(8.dp))
-                                        }
-                                        Surface(
-                                            Modifier.fillMaxWidth().weight(1f, fill = false),
-                                            shape = MaterialTheme.shapes.medium,
-                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                        ) {
-                                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("MODUL AKTIF", style = MaterialTheme.typography.labelLarge)
-                                                    Text(mixerItems.first { it.first == mixerTool }.second,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        style = MaterialTheme.typography.labelLarge)
-                                                }
-                                                Spacer(Modifier.height(6.dp))
-                                                when (mixerTool) {
-                                                    "ALIGN" -> TimeAlignmentScreen()
-                                                    "PHASE" -> PolarityScreen()
-                                                    else -> CrossoverScreen()
-                                                }
-                                            }
-                                        }
+                                    "CHANNEL" -> {
+                                        Text("CHANNEL • 8 OUTPUT", style = MaterialTheme.typography.titleLarge)
+                                        Spacer(Modifier.height(8.dp))
+                                        ChannelSetupScreen()
+                                        Spacer(Modifier.height(8.dp))
+                                        DspScreen()
                                     }
-                                    "SYSTEM" -> {
-                                        Text("SYSTEM & PROFILES", style = MaterialTheme.typography.titleMedium)
-                                        Spacer(Modifier.height(6.dp))
+                                    "EQ" -> AutoEqScreen()
+                                    "DELAY" -> TimeAlignmentScreen()
+                                    "MIX" -> {
+                                        Text("MIX", style = MaterialTheme.typography.titleLarge)
                                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            listOf("SETUP" to "Channel", "PROFILES" to "Profiles",
-                                                "MEASURE" to "Measure", "MASTER" to "Master").forEach { item ->
+                                            listOf("RTA" to "RTA", "XOVER" to "Crossover",
+                                                "PHASE" to "Phase", "MEASURE" to "Measure",
+                                                "MASTER" to "Master").forEach { item ->
+                                                FilterChip(selected = mixerTool == item.first,
+                                                    onClick = { mixerTool = item.first },
+                                                    label = { Text(item.second, fontSize = 11.sp) })
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        when (mixerTool) {
+                                            "XOVER" -> CrossoverScreen()
+                                            "PHASE" -> PolarityScreen()
+                                            "MEASURE" -> MeasurementLabScreen()
+                                            "MASTER" -> MasterTuningScreen()
+                                            else -> RtaScreen()
+                                        }
+                                    }
+                                    "PRESETS" -> {
+                                        Text("PRESETS", style = MaterialTheme.typography.titleLarge)
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf("PROFILES" to "Local Preset", "SETUP" to "Channel Setup",
+                                                "BLE" to "DSP Bluetooth").forEach { item ->
                                                 FilterChip(selected = systemTool == item.first,
-                                                    onClick = { systemTool = item.first }, label = { Text(item.second, fontSize = 11.sp) })
+                                                    onClick = { systemTool = item.first },
+                                                    label = { Text(item.second, fontSize = 11.sp) })
                                             }
                                         }
                                         Spacer(Modifier.height(8.dp))
                                         when (systemTool) {
-                                            "PROFILES" -> ProfileManagerScreen()
-                                            "MEASURE" -> MeasurementLabScreen()
-                                            "MASTER" -> MasterTuningScreen()
-                                            else -> ChannelSetupScreen()
+                                            "SETUP" -> ChannelSetupScreen()
+                                            "BLE" -> DspScreen()
+                                            else -> ProfileManagerScreen()
                                         }
                                     }
-                                    else -> RtaScreen()
                                 }
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
                         NavigationBar(
-                            modifier = Modifier.fillMaxWidth().height(68.dp),
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth().height(76.dp),
+                            containerColor = Color(0xFF292929),
+                            contentColor = Color.White,
                             tonalElevation = 0.dp
                         ) {
                             val destinations = listOf(
                                 Triple("CHANNEL", "Channel", Icons.Filled.Tune),
                                 Triple("EQ", "EQ", Icons.Filled.Equalizer),
-                                Triple("MIXER", "Mixer", Icons.Filled.SettingsInputComponent),
-                                Triple("SYSTEM", "System", Icons.Filled.Settings),
-                                Triple("RTA", "RTA", Icons.Filled.GraphicEq)
+                                Triple("DELAY", "Delay", Icons.Filled.Settings),
+                                Triple("MIX", "Mix", Icons.Filled.SettingsInputComponent),
+                                Triple("PRESETS", "Presets", Icons.Filled.Settings)
                             )
                             destinations.forEach { item ->
                                 NavigationBarItem(
                                     selected = nav == item.first,
                                     onClick = { nav = item.first },
                                     icon = { Icon(item.third, contentDescription = item.second,
-                                        modifier = Modifier.size(21.dp)) },
-                                    label = { Text(item.second, fontSize = 10.sp, maxLines = 1) },
-                                    alwaysShowLabel = true
+                                        modifier = Modifier.size(23.dp)) },
+                                    label = { Text(item.second, fontSize = 11.sp, maxLines = 1) },
+                                    alwaysShowLabel = true,
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Color(0xFF19B5E5),
+                                        selectedTextColor = Color.White,
+                                        unselectedIconColor = Color.White,
+                                        unselectedTextColor = Color.White,
+                                        indicatorColor = Color(0xFF3A3A3A)
+                                    )
                                 )
                             }
                         }
