@@ -1,262 +1,331 @@
 package com.smarttuning.dsp
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Nakamichi-inspired universal DSP UI. Local simulation only; no device writes.
- */
+private val NkBg = Color(0xFF292C31)
+private val NkPanel = Color(0xFF383B41)
+private val NkTop = Color(0xFF555D63)
+private val NkBlack = Color(0xFF101113)
+private val NkRed = Color(0xFFF04449)
+private val NkWhite = Color(0xFFF1F1F2)
+private val NkMuted = Color(0xFFB7BABE)
+
+/** Nakamichi-K inspired local interface. Hardware writes remain disabled until protocol verification. */
 @Composable
 fun NakamichiSimulationScreen() {
     var brand by remember { mutableStateOf("NAKAMICHI") }
     var model by remember { mutableStateOf("NDSK4085AU") }
-    var tab by remember { mutableStateOf("CHANNEL") }
+    var page by remember { mutableStateOf("HOME") }
     var channel by remember { mutableIntStateOf(1) }
-    var band by remember { mutableIntStateOf(17) }
-    var unit by remember { mutableStateOf(DelayUnit.MILLISECONDS) }
     var preset by remember { mutableIntStateOf(1) }
+    var delayUnit by remember { mutableStateOf("MS") }
     var noiseGate by remember { mutableStateOf(false) }
-    val level = remember { mutableStateMapOf<Int, Float>() }
-    val delay = remember { mutableStateMapOf<Int, Float>() }
-    val invert = remember { mutableStateMapOf<Int, Boolean>() }
-    val gain = remember { mutableStateMapOf<String, Float>() }
+    var mainLevel by remember { mutableFloatStateOf(66f) }
+    var subLevel by remember { mutableFloatStateOf(60f) }
+    var high by remember { mutableFloatStateOf(0f) }
+    var mid by remember { mutableFloatStateOf(0f) }
+    var low by remember { mutableFloatStateOf(0f) }
+    var band by remember { mutableIntStateOf(0) }
+    var filterMode by remember { mutableStateOf("PEQ") }
+    val levels = remember { mutableStateMapOf<Int, Float>() }
+    val delays = remember { mutableStateMapOf<Int, Float>() }
+    val phases = remember { mutableStateMapOf<Int, Boolean>() }
+    val gains = remember { mutableStateMapOf<String, Float>() }
     val qValues = remember { mutableStateMapOf<String, Float>() }
-    val mixEnabled = remember { mutableStateMapOf<String, Boolean>() }
-    val mixLevel = remember { mutableStateMapOf<String, Float>() }
-    val savedPresets = remember { mutableStateMapOf<Int, Map<String, Float>>() }
-    val blue = Color(0xFF168FCB)
-    val dark = Color(0xFF26343D)
-    val pale = Color(0xFFEAF3F8)
-    val channelName = if (brand == "NAKAMICHI" && channel <= 8)
-        NakamichiNDSK4085AU.channels[channel - 1].displayedName
-    else "Output $channel"
-    val bandKey = "$channel:$band"
-    val currentGain = gain[bandKey] ?: 0f
-    val currentQ = qValues[bandKey] ?: 1f
+    val mixerOn = remember { mutableStateMapOf<String, Boolean>() }
+    val mixerGain = remember { mutableStateMapOf<String, Float>() }
+    val saved = remember { mutableStateMapOf<Int, Map<String, Float>>() }
 
-    Column(Modifier.fillMaxWidth().background(Color(0xFFF4F6F8))) {
-        // Device header and brand/model selector
-        Column(Modifier.fillMaxWidth().background(dark).padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("DSP CONTROL", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("DIGITAL SOUND PROCESSOR", color = Color(0xFFB9D0DC), fontSize = 10.sp)
-                }
-                Text("● SIMULATION", color = Color(0xFF70D6A5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("NAKAMICHI", "STELLAR").forEach { item ->
-                    Button(onClick = {
-                        brand = item
-                        model = if (item == "NAKAMICHI") "NDSK4085AU" else "STELLAR 8CH"
-                        channel = 1
-                    }, colors = ButtonDefaults.buttonColors(
-                        containerColor = if (brand == item) blue else Color(0xFF43535D),
-                        contentColor = Color.White
-                    ), shape = RoundedCornerShape(6.dp)) {
-                        Text(item, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            Text(model, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text("Model profile • Hardware protocol not yet verified", color = Color(0xFFB9D0DC), fontSize = 10.sp)
+    Column(Modifier.fillMaxSize().background(NkBg)) {
+        Row(Modifier.fillMaxWidth().background(NkPanel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (page != "HOME") NkButton("‹", false, Modifier.width(42.dp)) { page = "HOME" }
+            Text("◢", color = NkRed, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Text(if (brand == "NAKAMICHI") "Nakamichi" else "STELLAR", color = NkWhite, fontSize = 22.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(model, color = NkMuted, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            Text("⌁", color = NkBlack, fontSize = 28.sp)
         }
 
-        // Main menu in the same functional order as the reference app
-        Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(horizontal = 7.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("CHANNEL", "EQ", "MIXER", "SYSTEM").forEach { item ->
-                Button(onClick = { tab = item }, shape = RoundedCornerShape(5.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (tab == item) blue else Color(0xFFE7EDF1),
-                        contentColor = if (tab == item) Color.White else dark
-                    )) { Text(item, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        if (page == "HOME") {
+            Row(Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(3f)) {
+                    Row(Modifier.fillMaxWidth()) { (1..3).forEach { p -> NkButton("PR" + p, preset == p, Modifier.weight(1f).height(48.dp)) { preset = p } } }
+                    Row(Modifier.fillMaxWidth()) { (4..6).forEach { p -> NkButton("PR" + p, preset == p, Modifier.weight(1f).height(48.dp)) { preset = p } } }
+                }
+                NkButton("BT", false, Modifier.weight(0.85f).height(96.dp)) { }
             }
-        }
-
-        Column(Modifier.fillMaxWidth().weight(1f, fill = false).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            when (tab) {
-                "CHANNEL" -> {
-                    SectionTitle("OUTPUT CHANNEL", blue)
-                    ChannelTiles(channel, blue, pale, dark) { channel = it }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(7.dp)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text("CH$channel  •  $channelName", color = dark, fontWeight = FontWeight.Bold)
-                            ValueSlider("OUTPUT LEVEL", level[channel] ?: 60f, "0–100", 0f..100f, blue) { level[channel] = it }
-                            Text("TIME ALIGNMENT", color = blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf(DelayUnit.MILLISECONDS, DelayUnit.CENTIMETERS, DelayUnit.INCHES).forEach { choice ->
-                                    FilterChip(selected = unit == choice, onClick = { unit = choice },
-                                        label = { Text(when(choice) {
-                                            DelayUnit.MILLISECONDS -> "MS"
-                                            DelayUnit.CENTIMETERS -> "CM"
-                                            DelayUnit.INCHES -> "INCH"
-                                        }) })
-                                }
-                            }
-                            val d = delay[channel] ?: 0f
-                            ValueSlider("DELAY", d, "%.3f %s".format(d, unit.name), 0f..100f, blue) { delay[channel] = it }
-                            FilterChip(selected = invert[channel] ?: false,
-                                onClick = { invert[channel] = !(invert[channel] ?: false) },
-                                label = { Text(if (invert[channel] == true) "PHASE 180°" else "PHASE 0°") })
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    NkDial("MAIN", mainLevel, 0f..100f) { mainLevel = it }
+                    NkDial("SUBWOOFER", subLevel, 0f..100f) { subLevel = it }
+                }
+                Spacer(Modifier.height(25.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    NkSmallDial("High", high) { high = it }
+                    NkSmallDial("Mid", mid) { mid = it }
+                    NkSmallDial("Low", low) { low = it }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("CHANNEL", "EQ", "MIXER", "SYSTEM", "MUSIC").forEach { item ->
+                    Column(Modifier.weight(1f)) {
+                        NkButton(when(item) { "CHANNEL" -> "☷"; "EQ" -> "≋"; "MIXER" -> "⇄"; "SYSTEM" -> "⚙"; else -> "♫" }, false, Modifier.fillMaxWidth().height(58.dp)) {
+                            page = item
                         }
+                        Text(when(item) { "CHANNEL" -> "Channel"; "MIXER" -> "Mixer"; "SYSTEM" -> "System"; "MUSIC" -> "Music"; else -> "EQ" },
+                            color = NkMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
                 }
-                "EQ" -> {
-                    SectionTitle("31-BAND GRAPHIC EQUALIZER", blue)
-                    ChannelTiles(channel, blue, pale, dark) { channel = it }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(7.dp)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("CHANNEL CH$channel", color = dark, fontWeight = FontWeight.Bold)
-                            Text("SELECT FREQUENCY BAND", color = blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Column(Modifier.height(150.dp).verticalScroll(rememberScrollState())) {
-                                NakamichiNDSK4085AU.eqFrequenciesHz.forEachIndexed { index, hz ->
-                                    FilterChip(selected = band == index, onClick = { band = index },
-                                        label = { Text("%02d    %d Hz".format(index + 1, hz), fontSize = 11.sp) })
-                                }
+            }
+        } else {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                when(page) {
+                    "CHANNEL" -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            (1..8).forEach { ch -> NkButton("CH" + ch, channel == ch, Modifier.weight(1f)) { channel = ch } }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            Text("Delay unit  ", color = NkMuted)
+                            listOf("MS", "CM", "INCH").forEach { u -> NkButton(u, delayUnit == u, Modifier.width(70.dp)) { delayUnit = u } }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            NkChannelCard(1, "FL-Full", channel) { channel = it }
+                            NkChannelCard(2, "FR-Full", channel) { channel = it }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            NkChannelCard(3, "RL-Full", channel) { channel = it }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("CAR", color = Color(0xFF70757B), fontSize = 35.sp)
+                                Text("TIME ALIGNMENT", color = NkMuted, fontSize = 9.sp)
                             }
-                            Text("BAND ${band + 1}  •  ${NakamichiNDSK4085AU.eqFrequenciesHz[band]} Hz", color = dark, fontWeight = FontWeight.Bold)
-                            ValueSlider("GAIN", currentGain, "%.1f dB".format(currentGain), -20f..20f, blue) { gain[bandKey] = it }
-                            ValueSlider("Q FACTOR", currentQ, "%.2f".format(currentQ), 0.1f..20f, blue) { qValues[bandKey] = it }
-                            Text("HPF  •  LPF  •  PEQ  •  BYPASS", color = blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("Crossover controls are available in the main app. Model-specific filter limits need verification.", color = Color.Gray, fontSize = 10.sp)
+                            NkChannelCard(4, "RR-Full", channel) { channel = it }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            NkChannelCard(5, "L-Subwoofer", channel) { channel = it }
+                            NkChannelCard(6, "R-Subwoofer", channel) { channel = it }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            NkChannelCard(7, "NULL", channel) { channel = it }
+                            NkButton("LINK", false, Modifier.width(100.dp)) { }
+                            NkChannelCard(8, "NULL", channel) { channel = it }
+                        }
+                        NkSlider("LEVEL CH" + channel, levels[channel] ?: 60f, "0–100", 0f..100f) { levels[channel] = it }
+                        NkSlider("DELAY CH" + channel, delays[channel] ?: 0f, delayUnit, 0f..20f) { delays[channel] = it }
+                        NkButton(if (phases[channel] == true) "PHASE 180°" else "PHASE 0°", phases[channel] == true, Modifier.fillMaxWidth()) { phases[channel] = phases[channel] != true }
+                    }
+                    "EQ" -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            (1..8).forEach { ch -> NkButton("CH" + ch, channel == ch, Modifier.weight(1f)) { channel = ch } }
+                        }
+                        NkEqGraph((0 until 31).map { gains[channel.toString() + ":" + it] ?: 0f }, band) { band = it }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("Reset", "PEQ", "Bypass").forEach { NkButton(it, filterMode == it, Modifier.weight(1f)) { filterMode = it } }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            NkFilter("HP", "20Hz")
+                            NkFilter("LP", "20.0kHz")
+                        }
+                        val freq = NakamichiNDSK4085AU.eqFrequenciesHz.getOrElse(band) { 1000 }
+                        Text("BAND " + (band + 1) + "     " + freq + " Hz", color = NkWhite, fontWeight = FontWeight.Bold)
+                        NkSlider("GAIN", gains[channel.toString() + ":" + band] ?: 0f, "dB", -20f..20f) { gains[channel.toString() + ":" + band] = it }
+                        NkSlider("Q FACTOR", qValues[channel.toString() + ":" + band] ?: 8.01f, "Q", 0.1f..20f) { qValues[channel.toString() + ":" + band] = it }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            (0 until 31).forEach { i ->
+                                NkButton((i + 1).toString() + "\n" + NakamichiNDSK4085AU.eqFrequenciesHz.getOrElse(i) { 0 }, band == i, Modifier.width(68.dp)) { band = i }
+                            }
                         }
                     }
-                }
-                "MIXER" -> {
-                    SectionTitle("INPUT / OUTPUT MIXER", blue)
-                    ChannelTiles(channel, blue, pale, dark) { channel = it }
-                    NakamichiNDSK4085AU.mixerInputs.forEachIndexed { index, input ->
-                        val key = "$channel:$index"
-                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(7.dp)) {
-                            Column(Modifier.padding(10.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(input, color = dark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    FilterChip(selected = mixEnabled[key] ?: false,
-                                        onClick = { mixEnabled[key] = !(mixEnabled[key] ?: false) },
-                                        label = { Text(if (mixEnabled[key] == true) "ON" else "OFF") })
+                    "MIXER" -> {
+                        Text("Mixer", color = NkWhite, fontSize = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                        (0..1).forEach { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            (1..4).forEach { c -> val ch = r * 4 + c; NkButton("CH" + ch, channel == ch, Modifier.weight(1f)) { channel = ch } }
+                        } }
+                        NakamichiNDSK4085AU.mixerInputs.forEachIndexed { index, input ->
+                            val key = channel.toString() + ":" + index
+                            Column(Modifier.fillMaxWidth().background(NkPanel).border(1.dp, Color(0xFF62666B)).padding(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    NkButton(if (mixerOn[key] == true) "ON" else "OFF", mixerOn[key] == true, Modifier.width(75.dp)) { mixerOn[key] = mixerOn[key] != true }
+                                    Text(input, color = NkWhite, modifier = Modifier.padding(start = 10.dp))
+                                    Spacer(Modifier.weight(1f))
+                                    Text("%.1f".format(mixerGain[key] ?: 0f), color = NkWhite)
                                 }
-                                val v = mixLevel[key] ?: 0f
-                                ValueSlider("INPUT LEVEL", v, "%.1f dB".format(v), -60f..12f, blue) { mixLevel[key] = it }
+                                NkSlider("INPUT LEVEL", mixerGain[key] ?: 0f, "dB", -60f..12f) { mixerGain[key] = it }
                             }
                         }
                     }
-                }
-                else -> {
-                    SectionTitle("SYSTEM SETTINGS", blue)
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(7.dp)) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Text("PRESET MEMORY", color = dark, fontWeight = FontWeight.Bold)
-                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                (1..6).forEach { slot ->
-                                    FilterChip(selected = preset == slot, onClick = { preset = slot }, label = { Text("PR$slot") })
-                                }
+                    "SYSTEM" -> {
+                        NkToggle("Noise-gate", noiseGate) { noiseGate = it }
+                        Column(Modifier.fillMaxWidth().background(NkPanel).border(1.dp, Color(0xFF62666B)).padding(12.dp)) {
+                            Text("Preset", color = NkWhite, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                (1..6).forEach { p -> NkButton("PR" + p, preset == p, Modifier.weight(1f)) { preset = p } }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    val map = mutableMapOf<String, Float>()
-                                    level.forEach { (k,v) -> map["level:$k"] = v }
-                                    delay.forEach { (k,v) -> map["delay:$k"] = v }
-                                    gain.forEach { (k,v) -> map["gain:$k"] = v }
-                                    qValues.forEach { (k,v) -> map["q:$k"] = v }
-                                    mixLevel.forEach { (k,v) -> map["mix:$k"] = v }
-                                    savedPresets[preset] = map
-                                }, colors = ButtonDefaults.buttonColors(containerColor = blue)) { Text("SAVE PR$preset") }
-                                Button(onClick = {
-                                    savedPresets[preset]?.forEach { (key,v) ->
-                                        val parts = key.split(":", limit = 2)
-                                        if (parts.size == 2) when(parts[0]) {
-                                            "level" -> level[parts[1].toInt()] = v
-                                            "delay" -> delay[parts[1].toInt()] = v
-                                            "gain" -> gain[parts[1]] = v
-                                            "q" -> qValues[parts[1]] = v
-                                            "mix" -> mixLevel[parts[1]] = v
-                                        }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NkButton("SAVE", false, Modifier.weight(1f)) {
+                                    saved[preset] = buildMap {
+                                        levels.forEach { (k,v) -> put("L" + k, v) }
+                                        delays.forEach { (k,v) -> put("D" + k, v) }
+                                        gains.forEach { (k,v) -> put("G" + k, v) }
+                                        qValues.forEach { (k,v) -> put("Q" + k, v) }
+                                        mixerGain.forEach { (k,v) -> put("M" + k, v) }
                                     }
-                                }, colors = ButtonDefaults.buttonColors(containerColor = dark)) { Text("LOAD PR$preset") }
+                                }
+                                NkButton("DELETE", false, Modifier.weight(1f)) { saved.remove(preset) }
                             }
-                            FilterChip(selected = noiseGate, onClick = { noiseGate = !noiseGate },
-                                label = { Text("NOISE GATE  ${if (noiseGate) "ON" else "OFF"}") })
-                            Text(if (savedPresets.containsKey(preset)) "PR$preset • Saved for this session" else "PR$preset • Empty")
-                            Text("Factory reset, input source level dan local effect akan ditambah selepas spesifikasi model disahkan.", color = Color.Gray, fontSize = 10.sp)
+                            Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
+                            Text(if (saved.containsKey(preset)) "Saved for this session" else "Empty preset", color = NkMuted, fontSize = 11.sp)
+                        }
+                        NkButton("Local effect: Flat", false, Modifier.fillMaxWidth()) { }
+                        NkSlider("USB", 0f, "0", 0f..100f) { }
+                        NkSlider("Bluetooth", 0f, "0", 0f..100f) { }
+                        NkButton("Resume factory setting", false, Modifier.fillMaxWidth()) { }
+                        Column(Modifier.fillMaxWidth().border(1.dp, Color(0xFF62666B)).padding(12.dp)) {
+                            Text("Device: " + model, color = NkWhite)
+                            Text("DSP SMART TUNING PRO", color = NkMuted, modifier = Modifier.padding(top = 8.dp))
+                            Text("Universal interface • Protocol not verified", color = NkMuted, fontSize = 10.sp)
                         }
                     }
+                    else -> {
+                        Text("MUSIC", color = NkWhite, fontSize = 22.sp)
+                        Text("Kawalan audio bergantung pada sumber telefon. Integrasi audio DSP belum disahkan.", color = NkMuted)
+                    }
                 }
-            }
-            Text("OFFLINE SIMULATION • Tiada arahan Bluetooth / USB dihantar ke DSP.", color = Color(0xFF78858D), fontSize = 10.sp)
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(title: String, accent: Color) {
-    Text(title, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(5.dp)).padding(10.dp))
-}
-
-@Composable
-private fun ChannelTiles(selected: Int, accent: Color, pale: Color, text: Color, onSelect: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        (1..2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                (1..4).forEach { col ->
-                    val number = (row - 1) * 4 + col
-                    Button(onClick = { onSelect(number) }, modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(5.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selected == number) accent else pale,
-                            contentColor = if (selected == number) Color.White else text
-                        )) { Text("CH$number", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                }
+                Text("SIMULATION MODE • Tiada arahan Bluetooth / USB dihantar ke DSP.", color = NkMuted, fontSize = 10.sp)
             }
         }
     }
 }
 
 @Composable
-private fun ValueSlider(title: String, value: Float, display: String, range: ClosedFloatingPointRange<Float>,
-                        accent: Color, onValue: (Float) -> Unit) {
-    Column {
+private fun NkButton(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 42.dp).border(1.dp, if (selected) NkRed else Color(0xFF55585D), RoundedCornerShape(2.dp)),
+        shape = RoundedCornerShape(2.dp), colors = ButtonDefaults.buttonColors(containerColor = if (selected) NkRed else NkBlack, contentColor = NkWhite),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 3.dp)) {
+        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun NkDial(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column(Modifier.width(145.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value.toInt().toString(), color = NkMuted, fontSize = 16.sp)
+        Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                for (i in 0 until 24) {
+                    val a = Math.toRadians(i * 15.0 - 225.0)
+                    val r = size.minDimension * 0.46f
+                    drawCircle(if (i < value / 100f * 24f) NkRed else Color(0xFF686B70), 3.dp.toPx(),
+                        Offset(center.x + kotlin.math.cos(a).toFloat() * r, center.y + kotlin.math.sin(a).toFloat() * r))
+                }
+                drawCircle(Color(0xFF17191C), size.minDimension * 0.35f)
+                drawCircle(Color(0xFF55585D), size.minDimension * 0.32f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+            Text("◢", color = NkMuted, fontSize = 35.sp)
+        }
+        Text(label, color = NkWhite, fontSize = 14.sp)
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
+}
+
+@Composable
+private fun NkSmallDial(label: String, value: Float, onChange: (Float) -> Unit) {
+    Column(Modifier.width(95.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("%.1f dB".format(value), color = NkMuted, fontSize = 11.sp)
+        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                for (i in 0 until 20) {
+                    val a = Math.toRadians(i * 18.0 - 225.0)
+                    val r = size.minDimension * 0.46f
+                    drawCircle(Color.LightGray, 2.dp.toPx(), Offset(center.x + kotlin.math.cos(a).toFloat() * r, center.y + kotlin.math.sin(a).toFloat() * r))
+                }
+                drawCircle(Color(0xFF17191C), size.minDimension * 0.35f)
+            }
+            Text("│", color = NkRed, fontSize = 22.sp)
+        }
+        Text(label, color = NkMuted, fontSize = 12.sp)
+        Slider(value = value, onValueChange = onChange, valueRange = -12f..12f)
+    }
+}
+
+@Composable
+private fun NkChannelCard(ch: Int, name: String, selected: Int, onClick: (Int) -> Unit) {
+    Column(Modifier.width(94.dp).background(NkBlack).border(1.dp, if (selected == ch) NkRed else Color(0xFF62666B)).padding(4.dp)) {
+        NkButton("CH" + ch, selected == ch, Modifier.fillMaxWidth()) { onClick(ch) }
+        Text(name, color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp))
+        Text("60", color = NkWhite, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("0.000MS", color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun NkEqGraph(values: List<Float>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(NkPanel).padding(8.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(205.dp)) {
+            for (i in 0..4) {
+                val y = size.height * i / 4f
+                drawLine(Color(0xFF62666B), Offset(0f,y), Offset(size.width,y), 1.dp.toPx())
+            }
+            val midY = size.height / 2f
+            drawLine(NkRed, Offset(0f,midY), Offset(size.width,midY), 1.5.dp.toPx())
+            val points = values.mapIndexed { i,v -> Offset(size.width * i / 30f, midY - v.coerceIn(-20f,20f) / 40f * size.height) }
+            points.zipWithNext().forEach { (a,b) -> drawLine(NkRed,a,b,2.dp.toPx()) }
+            points.forEachIndexed { i,p -> drawCircle(if (i == selected) NkRed else Color.LightGray, if (i == selected) 5.dp.toPx() else 3.dp.toPx(), p) }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, color = Color(0xFF53636D), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(display, color = Color(0xFF26343D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("20Hz", color = NkMuted, fontSize = 10.sp)
+            Text("1kHz", color = NkMuted, fontSize = 10.sp)
+            Text("20kHz", color = NkMuted, fontSize = 10.sp)
         }
-        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValue,
-            valueRange = range)
+    }
+}
+
+@Composable
+private fun NkFilter(title: String, value: String) {
+    Column(Modifier.width(150.dp).background(NkPanel).border(1.dp, Color(0xFF62666B)).padding(9.dp)) {
+        Text(title, color = NkWhite, fontWeight = FontWeight.Bold)
+        Text(value, color = NkMuted, modifier = Modifier.padding(top = 6.dp))
+        Text("Butter-W • 6dB/Oct", color = NkMuted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun NkSlider(title: String, value: Float, unit: String, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(NkPanel).padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, color = NkWhite, fontSize = 12.sp)
+            Text("%.2f %s".format(value,unit), color = NkWhite, fontSize = 12.sp)
+        }
+        Slider(value = value.coerceIn(range.start,range.endInclusive), onValueChange = onChange, valueRange = range)
+    }
+}
+
+@Composable
+private fun NkToggle(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(NkPanel).border(1.dp, Color(0xFF62666B)).padding(12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = NkWhite)
+        FilterChip(selected = checked, onClick = { onChange(!checked) }, label = { Text(if (checked) "ON" else "OFF") })
     }
 }
