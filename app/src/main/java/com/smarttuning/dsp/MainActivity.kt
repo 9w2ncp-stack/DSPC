@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("BUILD #22 • AUTO EQ ADVANCED + RTA PRO", style = MaterialTheme.typography.labelSmall)
+                        Text("BUILD #25 • MANUAL EQ EDITOR + AUTO EQ", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
@@ -222,9 +222,18 @@ class MainActivity : ComponentActivity() {
             Text("Had setiap band ±3 dB. Nilai ialah titik mula, bukan ukuran terkalibrasi.", style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxWidth().height(230.dp)) {
                 items(autoEq.indices.toList()) { index ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${frequencies[index]} Hz", style = MaterialTheme.typography.bodySmall)
-                        Text("%+.1f dB".format(autoEq[index]), color = if (autoEq[index] < 0) Color(0xFFFFB86B) else Color(0xFF65D6A3))
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("${frequencies[index]} Hz", modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = {
+                            autoEq = autoEq.toMutableList().also { it[index] = (it[index] - 0.5f).coerceIn(-3f, 3f) }
+                            autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("−") }
+                        Text("%+.1f".format(autoEq[index]), modifier = Modifier.width(42.dp),
+                            color = if (autoEq[index] < 0) Color(0xFFFFB86B) else Color(0xFF65D6A3))
+                        OutlinedButton(onClick = {
+                            autoEq = autoEq.toMutableList().also { it[index] = (it[index] + 0.5f).coerceIn(-3f, 3f) }
+                            autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                        }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("+") }
                         if (autoEqPrevious.size == 31) {
                             Text("Δ %+.1f".format(autoEq[index] - autoEqPrevious[index]), style = MaterialTheme.typography.bodySmall)
                         }
@@ -233,6 +242,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (autoEqPrevious.size == 31) Text("Perbandingan Δ menunjukkan perubahan berbanding cadangan sebelumnya.", style = MaterialTheme.typography.bodySmall)
+            Text("PELARASAN MANUAL • langkah 0.5 dB • had ±3 dB", style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(onClick = {
+                autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
+                    .putString("channel_$selectedChannel", JSONArray(autoEq).toString()).apply()
+                autoEqMessage = "Pelarasan manual CH$selectedChannel disimpan."
+            }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN PELARASAN MANUAL") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     autoEq = List(31) { 0f }
