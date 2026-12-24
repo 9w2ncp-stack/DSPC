@@ -445,7 +445,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (eqEditorMode == "Parametric EQ") {\n        Text("PARAMETRIC EQ • MANUAL", style = MaterialTheme.typography.titleMedium)
+        if (eqEditorMode == "Parametric EQ") {
+        Text("PARAMETRIC EQ • MANUAL", style = MaterialTheme.typography.titleMedium)
         Text("CH$selectedChannel • FC minimum 20 Hz • Gain dan Q boleh dilaras manual.",
             style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -490,7 +491,9 @@ class MainActivity : ComponentActivity() {
         }
         if (peqMessage.isNotBlank()) Text(peqMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        }\n        if (eqEditorMode == "31-Band Graphic EQ") {\n        Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
+        }
+        if (eqEditorMode == "31-Band Graphic EQ") {
+        Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Flat", "Warm", "Bright").forEach { target ->
                 FilterChip(selected = autoEqTarget == target, onClick = { autoEqTarget = target },
@@ -603,8 +606,9 @@ class MainActivity : ComponentActivity() {
         Text("Cadangan disimpan secara setempat mengikut channel. Warm/Bright ialah bentuk sasaran pilihan pengguna, bukan penilaian kualiti bunyi. Mikrofon telefon tidak terkalibrasi; EQ tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
+
     @Composable
-        }\n\n    private fun TimeAlignmentScreen() {
+    private fun TimeAlignmentScreen() {
         Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
         Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
