@@ -322,6 +322,9 @@ fun NakamichiSimulationScreen() {
                                         put("S_MAIN", mainLevel); put("S_SUB", subLevel)
                                         put("S_HIGH", high); put("S_MID", mid); put("S_LOW", low)
                                         put("S_NOISE", if (noiseGate) 1f else 0f)
+                                        put("S_BAND", band.toFloat())
+                                        put("S_FILTER", if (filterMode == "Bypass") 1f else 0f)
+                                        put("S_DELAYUNIT", when (delayUnit) { "CM" -> 1f; "INCH" -> 2f; else -> 0f })
                                     }
                                 }
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
@@ -344,6 +347,9 @@ fun NakamichiSimulationScreen() {
                                             key == "S_MID" -> mid = value.coerceIn(-12f, 12f)
                                             key == "S_LOW" -> low = value.coerceIn(-12f, 12f)
                                             key == "S_NOISE" -> noiseGate = value >= 0.5f
+                                            key == "S_BAND" -> band = value.toInt().coerceIn(0, 30)
+                                            key == "S_FILTER" -> filterMode = if (value >= 0.5f) "Bypass" else "PEQ"
+                                            key == "S_DELAYUNIT" -> delayUnit = when (value.toInt()) { 1 -> "CM"; 2 -> "INCH"; else -> "MS" }
                                         }
                                     }
                                 })
