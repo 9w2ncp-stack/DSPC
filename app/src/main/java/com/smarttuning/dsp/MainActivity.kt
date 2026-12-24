@@ -164,20 +164,68 @@ class MainActivity : ComponentActivity() {
                                     "CHANNEL" -> DspScreen()
                                     "EQ" -> AutoEqScreen()
                                     "MIXER" -> {
-                                        Text("MIXER TOOLS", style = MaterialTheme.typography.titleMedium)
-                                        Spacer(Modifier.height(6.dp))
-                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            listOf("XOVER" to "Crossover", "ALIGN" to "Time Align", "PHASE" to "Phase").forEach { item ->
-                                                FilterChip(selected = mixerTool == item.first,
-                                                    onClick = { mixerTool = item.first }, label = { Text(item.second, fontSize = 11.sp) })
+                                        Text("MIXER CONTROL CENTER", style = MaterialTheme.typography.titleMedium)
+                                        Text("Pilih modul pemprosesan audio 8-channel", style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.height(10.dp))
+                                        val mixerItems = listOf(
+                                            Triple("XOVER", "Crossover", "HPF • LPF • Slope"),
+                                            Triple("ALIGN", "Time Alignment", "Jarak speaker • Delay"),
+                                            Triple("PHASE", "Phase", "Semakan polariti channel")
+                                        )
+                                        mixerItems.chunked(2).forEach { rowItems ->
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                rowItems.forEach { item ->
+                                                    val selected = mixerTool == item.first
+                                                    Surface(
+                                                        Modifier.weight(1f).height(104.dp),
+                                                        shape = MaterialTheme.shapes.large,
+                                                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                            else MaterialTheme.colorScheme.surfaceVariant,
+                                                        onClick = { mixerTool = item.first }
+                                                    ) {
+                                                        Column(Modifier.fillMaxSize().padding(12.dp),
+                                                            verticalArrangement = Arrangement.Center) {
+                                                            Icon(
+                                                                when (item.first) {
+                                                                    "XOVER" -> Icons.Filled.SettingsInputComponent
+                                                                    "ALIGN" -> Icons.Filled.Tune
+                                                                    else -> Icons.Filled.GraphicEq
+                                                                },
+                                                                contentDescription = item.second,
+                                                                tint = if (selected) MaterialTheme.colorScheme.primary
+                                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(25.dp)
+                                                            )
+                                                            Spacer(Modifier.height(5.dp))
+                                                            Text(item.second, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                                            Text(item.third, style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                                        }
+                                                    }
+                                                }
                                             }
+                                            Spacer(Modifier.height(8.dp))
                                         }
-                                        Spacer(Modifier.height(8.dp))
-                                        when (mixerTool) {
-                                            "ALIGN" -> TimeAlignmentScreen()
-                                            "PHASE" -> PolarityScreen()
-                                            else -> CrossoverScreen()
+                                        Surface(
+                                            Modifier.fillMaxWidth().weight(1f, fill = false),
+                                            shape = MaterialTheme.shapes.medium,
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                        ) {
+                                            Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text("MODUL AKTIF", style = MaterialTheme.typography.labelLarge)
+                                                    Text(mixerItems.first { it.first == mixerTool }.second,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        style = MaterialTheme.typography.labelLarge)
+                                                }
+                                                Spacer(Modifier.height(6.dp))
+                                                when (mixerTool) {
+                                                    "ALIGN" -> TimeAlignmentScreen()
+                                                    "PHASE" -> PolarityScreen()
+                                                    else -> CrossoverScreen()
+                                                }
+                                            }
                                         }
                                     }
                                     "SYSTEM" -> {
