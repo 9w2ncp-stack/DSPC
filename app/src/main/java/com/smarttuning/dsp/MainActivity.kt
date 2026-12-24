@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("RTA" to "RTA", "XOVER" to "Crossover", "PHASE" to "Phase",
                                                     "MEASURE" to "Measure", "MASTER" to "Master", "BLE" to "Bluetooth",
-                                                    "NAKAMICHI" to "Nakamichi Sim").forEach { item ->
+                                                    "NAKAMICHI" to "DSP Control").forEach { item ->
                                                     FilterChip(selected = mixerTool == item.first, onClick = { mixerTool = item.first },
                                                         label = { Text(item.second, fontSize = 11.sp) })
                                                 }
