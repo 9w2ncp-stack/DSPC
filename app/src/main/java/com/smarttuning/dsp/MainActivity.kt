@@ -14,11 +14,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.SettingsInputComponent
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
@@ -122,6 +129,9 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var page by remember { mutableStateOf("DSP") }
+                var nav by remember { mutableStateOf("CHANNEL") }
+                var mixerTool by remember { mutableStateOf("XOVER") }
+                var systemTool by remember { mutableStateOf("SETUP") }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         Modifier.fillMaxSize()
@@ -143,41 +153,78 @@ class MainActivity : ComponentActivity() {
                                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
-                            FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA") })
-                            FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
-                            FilterChip(selected = page == "ALIGN", onClick = { page = "ALIGN" }, label = { Text("TIME ALIGN") })
-                            FilterChip(selected = page == "XOVER", onClick = { page = "XOVER" }, label = { Text("CROSSOVER") })
-                            FilterChip(selected = page == "PHASE", onClick = { page = "PHASE" }, label = { Text("PHASE") })
-                            FilterChip(selected = page == "SETUP", onClick = { page = "SETUP" }, label = { Text("CHANNEL SETUP") })
-                            FilterChip(selected = page == "PROFILES", onClick = { page = "PROFILES" }, label = { Text("PROFILES") })
-                            FilterChip(selected = page == "MEASURE", onClick = { page = "MEASURE" }, label = { Text("MEASURE LAB") })
-                            FilterChip(selected = page == "MASTER", onClick = { page = "MASTER" }, label = { Text("MASTER TUNE") })
-                        }
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             Modifier.fillMaxWidth().weight(1f),
                             shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme.surface
                         ) {
-                            Column(Modifier.fillMaxSize().padding(14.dp)) {
-                                when (page) {
-                                    "RTA" -> RtaScreen()
+                            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                                when (nav) {
+                                    "CHANNEL" -> DspScreen()
                                     "EQ" -> AutoEqScreen()
-                                    "ALIGN" -> TimeAlignmentScreen()
-                                    "XOVER" -> CrossoverScreen()
-                                    "PHASE" -> PolarityScreen()
-                                    "SETUP" -> ChannelSetupScreen()
-                                    "PROFILES" -> ProfileManagerScreen()
-                                    "MEASURE" -> MeasurementLabScreen()
-                                    "MASTER" -> MasterTuningScreen()
-                                    else -> DspScreen()
+                                    "MIXER" -> {
+                                        Text("MIXER TOOLS", style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf("XOVER" to "Crossover", "ALIGN" to "Time Align", "PHASE" to "Phase").forEach { item ->
+                                                FilterChip(selected = mixerTool == item.first,
+                                                    onClick = { mixerTool = item.first }, label = { Text(item.second, fontSize = 11.sp) })
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        when (mixerTool) {
+                                            "ALIGN" -> TimeAlignmentScreen()
+                                            "PHASE" -> PolarityScreen()
+                                            else -> CrossoverScreen()
+                                        }
+                                    }
+                                    "SYSTEM" -> {
+                                        Text("SYSTEM & PROFILES", style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.height(6.dp))
+                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf("SETUP" to "Channel", "PROFILES" to "Profiles",
+                                                "MEASURE" to "Measure", "MASTER" to "Master").forEach { item ->
+                                                FilterChip(selected = systemTool == item.first,
+                                                    onClick = { systemTool = item.first }, label = { Text(item.second, fontSize = 11.sp) })
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        when (systemTool) {
+                                            "PROFILES" -> ProfileManagerScreen()
+                                            "MEASURE" -> MeasurementLabScreen()
+                                            "MASTER" -> MasterTuningScreen()
+                                            else -> ChannelSetupScreen()
+                                        }
+                                    }
+                                    else -> RtaScreen()
                                 }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        NavigationBar(
+                            modifier = Modifier.fillMaxWidth().height(68.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            tonalElevation = 0.dp
+                        ) {
+                            val destinations = listOf(
+                                Triple("CHANNEL", "Channel", Icons.Filled.Tune),
+                                Triple("EQ", "EQ", Icons.Filled.Equalizer),
+                                Triple("MIXER", "Mixer", Icons.Filled.SettingsInputComponent),
+                                Triple("SYSTEM", "System", Icons.Filled.Settings),
+                                Triple("RTA", "RTA", Icons.Filled.GraphicEq)
+                            )
+                            destinations.forEach { item ->
+                                NavigationBarItem(
+                                    selected = nav == item.first,
+                                    onClick = { nav = item.first },
+                                    icon = { Icon(item.third, contentDescription = item.second,
+                                        modifier = Modifier.size(21.dp)) },
+                                    label = { Text(item.second, fontSize = 10.sp, maxLines = 1) },
+                                    alwaysShowLabel = true
+                                )
                             }
                         }
                     }
