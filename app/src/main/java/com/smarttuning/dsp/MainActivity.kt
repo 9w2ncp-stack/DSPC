@@ -93,6 +93,14 @@ class MainActivity : ComponentActivity() {
     private var measurementMessage by mutableStateOf("")
     private var measurementExport by mutableStateOf("")
     private var masterTuningReport by mutableStateOf("")
+    private var homeTreble by mutableFloatStateOf(0.5f)
+    private var homeMiddle by mutableFloatStateOf(0.5f)
+    private var homeBass by mutableFloatStateOf(0.5f)
+    private var homeSub by mutableFloatStateOf(0.5f)
+    private var homeVolume by mutableFloatStateOf(0.82f)
+    private var homeMainSource by mutableStateOf("HiLevel")
+    private var homeMixSource by mutableStateOf("OFF")
+    private var selectedDevicePreset by mutableIntStateOf(1)
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -138,113 +146,178 @@ class MainActivity : ComponentActivity() {
                 outline = Color(0xFF42484D)
             )
             MaterialTheme(colorScheme = dspColors) {
+                var advanced by remember { mutableStateOf(false) }
                 var nav by remember { mutableStateOf("CHANNEL") }
                 var mixerTool by remember { mutableStateOf("RTA") }
                 var systemTool by remember { mutableStateOf("PROFILES") }
                 Surface(Modifier.fillMaxSize(), color = Color.White) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        Row(
-                            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
+                        Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge,
-                                color = Color(0xFF555B60))
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Tetapan",
-                                    tint = MaterialTheme.colorScheme.primary)
-                                Text("ⓘ", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
-                            }
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(if (advanced) navTitle(nav) else "Home",
+                                style = MaterialTheme.typography.titleLarge, color = Color(0xFF555B60))
+                            if (advanced) TextButton(onClick = { advanced = false }) { Text("⌂ HOME") }
+                            else Text("ⓘ", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
                         }
                         HorizontalDivider(color = Color(0xFFE0E3E6))
-                        Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White) {
-                            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                when (nav) {
-                                    "CHANNEL" -> {
-                                        Text("CHANNEL • 8 OUTPUT", style = MaterialTheme.typography.titleLarge)
-                                        Spacer(Modifier.height(8.dp))
-                                        ChannelSetupScreen()
-                                        Spacer(Modifier.height(8.dp))
-                                        DspScreen()
-                                    }
-                                    "EQ" -> AutoEqScreen()
-                                    "DELAY" -> TimeAlignmentScreen()
-                                    "MIX" -> {
-                                        Text("MIX", style = MaterialTheme.typography.titleLarge)
-                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            listOf("RTA" to "RTA", "XOVER" to "Crossover",
-                                                "PHASE" to "Phase", "MEASURE" to "Measure",
-                                                "MASTER" to "Master").forEach { item ->
-                                                FilterChip(selected = mixerTool == item.first,
-                                                    onClick = { mixerTool = item.first },
-                                                    label = { Text(item.second, fontSize = 11.sp) })
+                        if (!advanced) {
+                            HomeScreen(
+                                onAdvanced = { advanced = true },
+                                onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
+                                onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") }
+                            )
+                        } else {
+                            Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White) {
+                                Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    when (nav) {
+                                        "CHANNEL" -> {
+                                            Text("CHANNEL • 8 OUTPUT", style = MaterialTheme.typography.titleLarge)
+                                            ChannelSetupScreen()
+                                            CrossoverScreen()
+                                        }
+                                        "EQ" -> AutoEqScreen()
+                                        "DELAY" -> TimeAlignmentScreen()
+                                        "MIX" -> {
+                                            Text("MIX", style = MaterialTheme.typography.titleLarge)
+                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                listOf("RTA" to "RTA", "XOVER" to "Crossover", "PHASE" to "Phase",
+                                                    "MEASURE" to "Measure", "MASTER" to "Master", "BLE" to "Bluetooth").forEach { item ->
+                                                    FilterChip(selected = mixerTool == item.first, onClick = { mixerTool = item.first },
+                                                        label = { Text(item.second, fontSize = 11.sp) })
+                                                }
+                                            }
+                                            when (mixerTool) {
+                                                "XOVER" -> CrossoverScreen()
+                                                "PHASE" -> PolarityScreen()
+                                                "MEASURE" -> MeasurementLabScreen()
+                                                "MASTER" -> MasterTuningScreen()
+                                                "BLE" -> DspScreen()
+                                                else -> RtaScreen()
                                             }
                                         }
-                                        Spacer(Modifier.height(8.dp))
-                                        when (mixerTool) {
-                                            "XOVER" -> CrossoverScreen()
-                                            "PHASE" -> PolarityScreen()
-                                            "MEASURE" -> MeasurementLabScreen()
-                                            "MASTER" -> MasterTuningScreen()
-                                            else -> RtaScreen()
-                                        }
-                                    }
-                                    "PRESETS" -> {
-                                        Text("PRESETS", style = MaterialTheme.typography.titleLarge)
-                                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            listOf("PROFILES" to "Local Preset", "SETUP" to "Channel Setup",
-                                                "BLE" to "DSP Bluetooth").forEach { item ->
-                                                FilterChip(selected = systemTool == item.first,
-                                                    onClick = { systemTool = item.first },
-                                                    label = { Text(item.second, fontSize = 11.sp) })
+                                        "PRESETS" -> {
+                                            Text("PRESETS", style = MaterialTheme.typography.titleLarge)
+                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                                                FilterChip(selected = systemTool == "PROFILES",
+                                                    onClick = { systemTool = "PROFILES" }, label = { Text("Local Preset") })
+                                                FilterChip(selected = systemTool == "SETUP",
+                                                    onClick = { systemTool = "SETUP" }, label = { Text("Channel Setup") })
                                             }
-                                        }
-                                        Spacer(Modifier.height(8.dp))
-                                        when (systemTool) {
-                                            "SETUP" -> ChannelSetupScreen()
-                                            "BLE" -> DspScreen()
-                                            else -> ProfileManagerScreen()
+                                            if (systemTool == "SETUP") ChannelSetupScreen() else ProfileManagerScreen()
                                         }
                                     }
                                 }
                             }
-                        }
-                        NavigationBar(
-                            modifier = Modifier.fillMaxWidth().height(76.dp),
-                            containerColor = Color(0xFF292929),
-                            contentColor = Color.White,
-                            tonalElevation = 0.dp
-                        ) {
-                            val destinations = listOf(
-                                Triple("CHANNEL", "Channel", Icons.Filled.Tune),
-                                Triple("EQ", "EQ", Icons.Filled.Equalizer),
-                                Triple("DELAY", "Delay", Icons.Filled.Settings),
-                                Triple("MIX", "Mix", Icons.Filled.SettingsInputComponent),
-                                Triple("PRESETS", "Presets", Icons.Filled.Settings)
-                            )
-                            destinations.forEach { item ->
-                                NavigationBarItem(
-                                    selected = nav == item.first,
-                                    onClick = { nav = item.first },
-                                    icon = { Icon(item.third, contentDescription = item.second,
-                                        modifier = Modifier.size(23.dp)) },
-                                    label = { Text(item.second, fontSize = 11.sp, maxLines = 1) },
-                                    alwaysShowLabel = true,
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color(0xFF19B5E5),
-                                        selectedTextColor = Color.White,
-                                        unselectedIconColor = Color.White,
-                                        unselectedTextColor = Color.White,
-                                        indicatorColor = Color(0xFF3A3A3A)
-                                    )
+                            NavigationBar(Modifier.fillMaxWidth().height(76.dp),
+                                containerColor = Color(0xFF292929), contentColor = Color.White, tonalElevation = 0.dp) {
+                                val destinations = listOf(
+                                    Triple("CHANNEL", "Channel", Icons.Filled.Tune),
+                                    Triple("EQ", "EQ", Icons.Filled.Equalizer),
+                                    Triple("DELAY", "Delay", Icons.Filled.Settings),
+                                    Triple("MIX", "Mix", Icons.Filled.SettingsInputComponent),
+                                    Triple("PRESETS", "Presets", Icons.Filled.Settings)
                                 )
+                                destinations.forEach { item ->
+                                    NavigationBarItem(selected = nav == item.first, onClick = { nav = item.first },
+                                        icon = { Icon(item.third, contentDescription = item.second, modifier = Modifier.size(23.dp)) },
+                                        label = { Text(item.second, fontSize = 11.sp, maxLines = 1) },
+                                        alwaysShowLabel = true,
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = Color(0xFF19B5E5), selectedTextColor = Color.White,
+                                            unselectedIconColor = Color.White, unselectedTextColor = Color.White,
+                                            indicatorColor = Color(0xFF3A3A3A)))
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun navTitle(nav: String): String = when (nav) {
+        "CHANNEL" -> "Channel"
+        "EQ" -> "EQ"
+        "DELAY" -> "Delay"
+        "MIX" -> "Mix"
+        else -> "Presets"
+    }
+
+    @Composable
+    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
+            Spacer(Modifier.height(12.dp))
+            (1..6).toList().chunked(3).forEach { slots ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    slots.forEach { slot ->
+                        OutlinedButton(onClick = { selectedDevicePreset = slot }, modifier = Modifier.weight(1f).height(48.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (selectedDevicePreset == slot) Color(0xFF19A9DF) else Color.White,
+                                contentColor = if (selectedDevicePreset == slot) Color.White else Color.Gray)) {
+                            Text(slot.toString(), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                    Text("Save", color = Color(0xFF19A9DF))
+                }
+                OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                    Text("Load", color = Color(0xFF19A9DF))
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
+            Text("Tone Control", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
+            HomeLevel("Treble", homeTreble) { homeTreble = it }
+            HomeLevel("Middle", homeMiddle) { homeMiddle = it }
+            HomeLevel("Bass", homeBass) { homeBass = it }
+            HomeLevel("SW", homeSub) { homeSub = it }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Color(0xFFE0E3E6))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Main source", color = Color.Gray)
+                    OutlinedButton(onClick = { homeMainSource = if (homeMainSource == "HiLevel") "AUX" else "HiLevel" },
+                        modifier = Modifier.fillMaxWidth()) { Text(homeMainSource, color = Color(0xFF19A9DF)) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Mix source", color = Color.Gray)
+                    OutlinedButton(onClick = { homeMixSource = if (homeMixSource == "OFF") "Bluetooth" else "OFF" },
+                        modifier = Modifier.fillMaxWidth()) { Text(homeMixSource, color = Color(0xFF19A9DF)) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Main Volume • ${(homeVolume * 100).toInt()}", modifier = Modifier.fillMaxWidth(), color = Color.Gray)
+            Slider(value = homeVolume, onValueChange = { homeVolume = it })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { homeVolume = (homeVolume - 0.02f).coerceAtLeast(0f) }) { Text("−") }
+                Text("◖))", color = Color(0xFF19A9DF), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { homeVolume = (homeVolume + 0.02f).coerceAtMost(1f) }) { Text("+") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(62.dp)) {
+                Icon(Icons.Filled.Settings, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text("Advanced Settings", style = MaterialTheme.typography.titleMedium)
+            }
+            Text("Kawalan Home ini ialah simulasi setempat sehingga protokol Stellar DSP disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+    }
+
+    @Composable
+    private fun HomeLevel(label: String, value: Float, onValue: (Float) -> Unit) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("$label:", color = Color.Gray)
+                Text("%+.0f dB".format((value - 0.5f) * 24f), color = Color.Gray)
+            }
+            Slider(value = value, onValueChange = onValue)
         }
     }
 
