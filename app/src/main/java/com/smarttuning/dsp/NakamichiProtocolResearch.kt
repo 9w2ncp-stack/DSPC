@@ -5,24 +5,21 @@ import java.util.UUID
 /**
  * Nakamichi-K protocol evidence extracted from the user-supplied Nakamichi-K.apk.
  *
- * Confirmed from APK strings:
- * - GATT service UUID: 0000ae00-0000-1000-8000-00805f9b34fb
- * - GATT characteristic UUIDs: AE01 and AE02 (roles not yet proven)
- * - App contains GATT readCharacteristic/writeCharacteristic paths.
- * - App logs command bytes through a three-byte cmdBase entry:
- *   "#cmdBase[%d] send - %02X, %02X, %02X"
- * - UI/debug labels include General, Main, Setting, EQ and Mixer control addresses.
+ * Confirmed static APK evidence:
+ * - GATT service UUID AE00; characteristic UUIDs AE01 and AE02.
+ * - DEX contains BluetoothGatt readCharacteristic/writeCharacteristic paths.
+ * - Debug format: "#cmdBase[%d] send - %02X, %02X, %02X".
+ * - App classes include service/BTService, activity/MainActivity,
+ *   view/DelayView and chart/ChartView.
+ * - UI/debug strings include "EQ Control - Addr:" and "Mixer Control - Addr:".
  *
- * Not yet confirmed:
- * - Which characteristic is TX/RX, notify/indicate setup and CCCD sequence.
- * - Meaning of the three cmdBase bytes and complete packet framing.
- * - Command IDs, payload layouts, endianness, checksum and ACK rules.
- *
- * IMPORTANT: Do not send guessed packets to a connected DSP.
+ * Static strings and class names do not prove the command byte meanings,
+ * characteristic direction, packet framing or parameter encoding.
  */
 object NakamichiProtocolResearch {
     const val SOURCE_APK = "Nakamichi-K.apk"
-    const val STATUS = "TRANSPORT_IDENTIFIERS_CONFIRMED_PACKET_FORMAT_UNVERIFIED"
+    const val APK_PACKAGE_NAMESPACE = "com.tigerapp.nakamichi_application"
+    const val STATUS = "GATT_UUIDS_CONFIRMED_COMMAND_FORMAT_STILL_UNVERIFIED"
 
     val serviceUuid: UUID =
         UUID.fromString("0000ae00-0000-1000-8000-00805f9b34fb")
@@ -32,25 +29,32 @@ object NakamichiProtocolResearch {
         UUID.fromString("0000ae02-0000-1000-8000-00805f9b34fb")
     )
 
+    val apkClassEvidence: List<String> = listOf(
+        "com.tigerapp.nakamichi_application.service.BTService",
+        "com.tigerapp.nakamichi_application.activity.MainActivity",
+        "com.tigerapp.nakamichi_application.view.DelayView",
+        "com.tigerapp.nakamichi_application.chart.ChartView"
+    )
+
     val confirmedEvidence: List<String> = listOf(
-        "BluetoothGatt connection and service discovery",
-        "readCharacteristic and writeCharacteristic code paths",
-        "Three-byte cmdBase send log format",
-        "General/Main/Setting/EQ/Mixer control address labels"
+        "GATT service UUID AE00",
+        "GATT characteristic UUIDs AE01 and AE02",
+        "BluetoothGatt readCharacteristic and writeCharacteristic code paths",
+        "Three-byte cmdBase debug log format",
+        "EQ Control and Mixer Control address labels",
+        "Dedicated Bluetooth service and delay/chart UI classes"
     )
 
     val unresolvedItems: List<String> = listOf(
         "AE01/AE02 TX/RX/notify role mapping",
         "Characteristic properties and CCCD configuration",
-        "Command byte definitions and packet header",
-        "Payload field encoding and byte order",
-        "Checksum/CRC and ACK/sequence behaviour",
-        "Exact model and firmware compatibility"
+        "Meaning of cmdBase index and three logged bytes",
+        "Command IDs and packet header/framing",
+        "EQ, mixer, delay and crossover payload field encoding",
+        "Byte order, checksum/CRC and ACK/sequence behaviour",
+        "Exact supported Nakamichi model and firmware compatibility"
     )
 
-    /**
-     * Fail-closed guard for the current research stage.
-     * This intentionally prevents guessed control packets from being sent.
-     */
+    /** Keep control writes disabled until the wire format is independently verified. */
     fun isControlWriteVerified(): Boolean = false
 }
