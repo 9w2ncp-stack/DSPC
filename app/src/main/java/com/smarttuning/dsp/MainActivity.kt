@@ -242,7 +242,8 @@ class MainActivity : ComponentActivity() {
                                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("RTA" to "RTA", "XOVER" to "Crossover", "PHASE" to "Phase",
-                                                    "MEASURE" to "Measure", "MASTER" to "Master", "BLE" to "Bluetooth").forEach { item ->
+                                                    "MEASURE" to "Measure", "MASTER" to "Master", "BLE" to "Bluetooth",
+                                                    "NAKAMICHI" to "Nakamichi Sim").forEach { item ->
                                                     FilterChip(selected = mixerTool == item.first, onClick = { mixerTool = item.first },
                                                         label = { Text(item.second, fontSize = 11.sp) })
                                                 }
@@ -253,6 +254,7 @@ class MainActivity : ComponentActivity() {
                                                 "MEASURE" -> MeasurementLabScreen()
                                                 "MASTER" -> MasterTuningScreen()
                                                 "BLE" -> DspScreen()
+                                                "NAKAMICHI" -> NakamichiSimulationScreen()
                                                 else -> RtaScreen()
                                             }
                                         }
