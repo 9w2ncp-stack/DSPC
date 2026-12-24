@@ -71,6 +71,7 @@ fun NakamichiSimulationScreen() {
     var model by remember { mutableStateOf("NDSK4085AU") }
     var page by remember { mutableStateOf("HOME") }
     var presetMessage by remember { mutableStateOf("") }
+    var pendingPresetDelete by remember { mutableStateOf(false) }
     var channel by remember { mutableIntStateOf(restoredInt("channel", 1).coerceIn(1, 8)) }
     var preset by remember { mutableIntStateOf(restoredInt("preset", 1).coerceIn(1, 6)) }
     var delayUnit by remember { mutableStateOf(restoredString("delayUnit", "MS").takeIf { it in listOf("MS", "CM", "INCH") } ?: "MS") }
@@ -308,11 +309,13 @@ fun NakamichiSimulationScreen() {
                                     NkButton("PR" + p, preset == p, Modifier.weight(1f)) {
                                         preset = p
                                         presetMessage = ""
+                                        pendingPresetDelete = false
                                     }
                                 }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 NkButton("SAVE", false, Modifier.weight(1f)) {
+                                    pendingPresetDelete = false
                                     saved[preset] = buildMap {
                                         levels.forEach { (k,v) -> put("L" + k, v) }
                                         delays.forEach { (k,v) -> put("D" + k, v) }
@@ -335,6 +338,7 @@ fun NakamichiSimulationScreen() {
                                     presetMessage = "PR$preset berjaya disimpan pada telefon"
                                 }
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
+                                    pendingPresetDelete = false
                                     val selectedPreset = saved[preset]
                                     if (selectedPreset == null) {
                                         presetMessage = "PR$preset masih kosong"
@@ -380,8 +384,25 @@ fun NakamichiSimulationScreen() {
                                     }
                                 })
                                 NkButton("DELETE", false, Modifier.weight(1f)) {
-                                    if (saved.remove(preset) != null) presetMessage = "PR$preset dipadam"
-                                    else presetMessage = "Tiada preset untuk dipadam"
+                                    if (saved.containsKey(preset)) {
+                                        pendingPresetDelete = true
+                                        presetMessage = "Sahkan pemadaman PR$preset"
+                                    } else {
+                                        presetMessage = "Tiada preset untuk dipadam"
+                                    }
+                                }
+                            }
+                            if (pendingPresetDelete) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NkButton("CONFIRM DELETE", false, Modifier.weight(1f)) {
+                                        saved.remove(preset)
+                                        pendingPresetDelete = false
+                                        presetMessage = "PR$preset berjaya dipadam"
+                                    }
+                                    NkButton("CANCEL", false, Modifier.weight(1f)) {
+                                        pendingPresetDelete = false
+                                        presetMessage = "Pemadaman dibatalkan"
+                                    }
                                 }
                             }
                             Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
