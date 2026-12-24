@@ -43,13 +43,13 @@ jobs:
           test -s "$RUNNER_TEMP/dsp-release.jks"
 
       - name: Build signed release APK
-        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        if: ${{ env.DSP_KEYSTORE_BASE64 != '' && env.DSP_KEYSTORE_PASSWORD != '' && env.DSP_KEY_ALIAS != '' && env.DSP_KEY_PASSWORD != '' }}
         env:
           DSP_KEYSTORE_PATH: ${{ runner.temp }}/dsp-release.jks
         run: gradle assembleRelease
 
       - name: Upload signed release APK (in-place upgrade)
-        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        if: ${{ env.DSP_KEYSTORE_BASE64 != '' && env.DSP_KEYSTORE_PASSWORD != '' && env.DSP_KEY_ALIAS != '' && env.DSP_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: DSP-Smart-Tuning-Pro-release-v0.3.3
