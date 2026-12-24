@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -108,14 +110,44 @@ class MainActivity : ComponentActivity() {
             }
         )
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            val dspColors = darkColorScheme(
+                primary = Color(0xFF36D6C3),
+                onPrimary = Color(0xFF062522),
+                secondary = Color(0xFF70A7FF),
+                background = Color(0xFF080D12),
+                surface = Color(0xFF111A22),
+                surfaceVariant = Color(0xFF1A2732),
+                onSurface = Color(0xFFEAF2F7),
+                onSurfaceVariant = Color(0xFFA9BAC7)
+            )
+            MaterialTheme(colorScheme = dspColors) {
                 var page by remember { mutableStateOf("DSP") }
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().padding(16.dp)) {
-                        Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("DSP MEGA UPGRADE • EQ TOOLS", style = MaterialTheme.typography.labelSmall)
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        Modifier.fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge)
+                                Text("STELLAR • 8 CHANNEL WORKSPACE", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary)
+                            }
+                            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text("PRO", Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
                             FilterChip(selected = page == "RTA", onClick = { page = "RTA" }, label = { Text("RTA") })
                             FilterChip(selected = page == "EQ", onClick = { page = "EQ" }, label = { Text("AUTO EQ") })
@@ -127,18 +159,26 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "MEASURE", onClick = { page = "MEASURE" }, label = { Text("MEASURE LAB") })
                             FilterChip(selected = page == "MASTER", onClick = { page = "MASTER" }, label = { Text("MASTER TUNE") })
                         }
-                        Spacer(Modifier.height(12.dp))
-                        when (page) {
-                            "RTA" -> RtaScreen()
-                            "EQ" -> AutoEqScreen()
-                            "ALIGN" -> TimeAlignmentScreen()
-                            "XOVER" -> CrossoverScreen()
-                            "PHASE" -> PolarityScreen()
-                            "SETUP" -> ChannelSetupScreen()
-                            "PROFILES" -> ProfileManagerScreen()
-                            "MEASURE" -> MeasurementLabScreen()
-                            "MASTER" -> MasterTuningScreen()
-                            else -> DspScreen()
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            Modifier.fillMaxWidth().weight(1f),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Column(Modifier.fillMaxSize().padding(14.dp)) {
+                                when (page) {
+                                    "RTA" -> RtaScreen()
+                                    "EQ" -> AutoEqScreen()
+                                    "ALIGN" -> TimeAlignmentScreen()
+                                    "XOVER" -> CrossoverScreen()
+                                    "PHASE" -> PolarityScreen()
+                                    "SETUP" -> ChannelSetupScreen()
+                                    "PROFILES" -> ProfileManagerScreen()
+                                    "MEASURE" -> MeasurementLabScreen()
+                                    "MASTER" -> MasterTuningScreen()
+                                    else -> DspScreen()
+                                }
+                            }
                         }
                     }
                 }
