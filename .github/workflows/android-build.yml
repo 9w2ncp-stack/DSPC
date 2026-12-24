@@ -7,11 +7,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      DSP_KEYSTORE_BASE64: ${{ secrets.DSP_KEYSTORE_BASE64 }}
-      DSP_KEYSTORE_PASSWORD: ${{ secrets.DSP_KEYSTORE_PASSWORD }}
-      DSP_KEY_ALIAS: ${{ secrets.DSP_KEY_ALIAS }}
-      DSP_KEY_PASSWORD: ${{ secrets.DSP_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,82 +17,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Check persistent signing configuration
-        shell: bash
-        run: |
-          values=("$DSP_KEYSTORE_BASE64" "$DSP_KEYSTORE_PASSWORD" "$DSP_KEY_ALIAS" "$DSP_KEY_PASSWORD")
-          present=0
-          missing=0
-          for value in "${values[@]}"; do
-            if [[ -n "$value" ]]; then present=$((present + 1)); else missing=$((missing + 1)); fi
-          done
-          if [[ "$present" -ne 0 && "$missing" -ne 0 ]]; then
-            echo "::error::Signing Secrets tidak lengkap. Lengkapkan keempat-empat DSP_* secrets."
-            exit 1
-          fi
-          if [[ "$present" -eq 0 ]]; then
-            echo "Signing belum disediakan. Hanya Debug APK akan dibina."
-          else
-            echo "Persistent signing secrets tersedia."
-          fi
-
       - name: Build debug APK
         run: gradle assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: DSP-Smart-Tuning-Pro-debug
+          name: DSP-Smart-Tuning-Pro-debug-v0.3.0
           path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Prepare persistent release signing key
-        if: env.DSP_KEYSTORE_BASE64 != ''
-        run: |
-          mkdir -p app/signing
-          # Accept standard or URL-safe Base64 and remove copied whitespace.
-          KEYSTORE_B64="$(printf '%s' "$DSP_KEYSTORE_BASE64" | tr -d '[:space:]' | tr '_-' '/+')"
-          if [[ -z "$KEYSTORE_B64" ]]; then
-            echo "::error::DSP_KEYSTORE_BASE64 kosong selepas pembersihan."
-            exit 1
-          fi
-          # Restore optional Base64 padding without changing the encoded payload.
-          REMAINDER=$((${#KEYSTORE_B64} % 4))
-          if [[ "$REMAINDER" -eq 1 ]]; then
-            echo "::error::DSP_KEYSTORE_BASE64 tidak sah: panjang Base64 tidak boleh dipulihkan. Jana semula Base64 daripada fail keystore .jks sebenar."
-            exit 1
-          elif [[ "$REMAINDER" -eq 2 ]]; then
-            KEYSTORE_B64+="=="
-          elif [[ "$REMAINDER" -eq 3 ]]; then
-            KEYSTORE_B64+="="
-          fi
-          if ! printf '%s' "$KEYSTORE_B64" | base64 --decode > app/signing/release.jks; then
-            echo "::error::DSP_KEYSTORE_BASE64 masih tidak sah. Pastikan Secret mengandungi teks Base64 penuh bagi fail .jks, bukan laluan fail atau teks sijil."
-            exit 1
-          fi
-          if [[ ! -s app/signing/release.jks ]]; then
-            echo "::error::Fail keystore yang dinyahkod kosong."
-            exit 1
-          fi
-          if ! keytool -list -keystore app/signing/release.jks -storepass "$DSP_KEYSTORE_PASSWORD" -alias "$DSP_KEY_ALIAS" >/dev/null 2>&1; then
-            echo "::error::Keystore gagal dibuka atau alias tidak sepadan. Semak Base64, DSP_KEYSTORE_PASSWORD dan DSP_KEY_ALIAS di GitHub Secrets."
-            exit 1
-          fi
-          echo "Keystore berjaya dinyahkod dan alias disahkan."
-
-      - name: Build persistently signed release APK
-        if: env.DSP_KEYSTORE_BASE64 != ''
-        env:
-          DSP_KEYSTORE_PATH: app/signing/release.jks
-        run: gradle assembleRelease
-
-      - name: Verify release APK signature
-        if: env.DSP_KEYSTORE_BASE64 != ''
-        run: |
-          $ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
-
-      - name: Upload persistently signed release APK
-        if: env.DSP_KEYSTORE_BASE64 != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: DSP-Smart-Tuning-Pro-release-signed
-          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
