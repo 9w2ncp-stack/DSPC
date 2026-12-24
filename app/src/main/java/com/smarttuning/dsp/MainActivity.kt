@@ -67,6 +67,13 @@ class MainActivity : ComponentActivity() {
     private var lpfText by mutableStateOf("250")
     private var crossoverSlope by mutableIntStateOf(24)
     private var crossoverSummary by mutableStateOf<CrossoverResult?>(null)
+    private var threeWaySubLpf by mutableStateOf("80")
+    private var threeWayMidbassHpf by mutableStateOf("80")
+    private var threeWayMidbassLpf by mutableStateOf("300")
+    private var threeWayMidrangeHpf by mutableStateOf("300")
+    private var threeWayMidrangeLpf by mutableStateOf("3500")
+    private var threeWayTweeterHpf by mutableStateOf("3500")
+    private var threeWaySummary by mutableStateOf<ThreeWayCrossoverResult?>(null)
     private val polarityStates = mutableStateListOf<String>().apply { repeat(8) { add("Belum diuji") } }
     private val polarityChoices = mutableStateListOf<Boolean>().apply { repeat(8) { add(false) } }
     private var polarityNotes by mutableStateOf("")
@@ -591,6 +598,39 @@ class MainActivity : ComponentActivity() {
                 Text("Slope: $crossoverSlope dB/oct")
             } else Text(result.message, color = MaterialTheme.colorScheme.error)
         }
+        Spacer(Modifier.height(18.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(10.dp))
+        Text("CROSSOVER 3-WAY PRO", style = MaterialTheme.typography.titleLarge)
+        Text("Susun titik potong Subwoofer, Midbass, Midrange dan Tweeter untuk sistem aktif 3-way.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        @Composable
+        fun frequencyField(label: String, value: String, update: (String) -> Unit) {
+            OutlinedTextField(value = value, onValueChange = {
+                if (it.length <= 5 && it.all(Char::isDigit)) { update(it); threeWaySummary = null }
+            }, modifier = Modifier.fillMaxWidth(), label = { Text(label) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        }
+        frequencyField("Subwoofer LPF (Hz)", threeWaySubLpf) { threeWaySubLpf = it }
+        frequencyField("Midbass HPF (Hz)", threeWayMidbassHpf) { threeWayMidbassHpf = it }
+        frequencyField("Midbass LPF (Hz)", threeWayMidbassLpf) { threeWayMidbassLpf = it }
+        frequencyField("Midrange HPF (Hz)", threeWayMidrangeHpf) { threeWayMidrangeHpf = it }
+        frequencyField("Midrange LPF (Hz)", threeWayMidrangeLpf) { threeWayMidrangeLpf = it }
+        frequencyField("Tweeter HPF (Hz)", threeWayTweeterHpf) { threeWayTweeterHpf = it }
+        Button(onClick = {
+            threeWaySummary = CrossoverEngine.calculateThreeWay(
+                threeWaySubLpf.toIntOrNull(), threeWayMidbassHpf.toIntOrNull(),
+                threeWayMidbassLpf.toIntOrNull(), threeWayMidrangeHpf.toIntOrNull(),
+                threeWayMidrangeLpf.toIntOrNull(), threeWayTweeterHpf.toIntOrNull(), crossoverSlope
+            )
+        }, modifier = Modifier.fillMaxWidth()) { Text("ANALISIS 3-WAY") }
+        threeWaySummary?.let { result ->
+            Text(if (result.valid) "ANALISIS SELESAI" else "PERLU SEMAK",
+                color = if (result.valid) Color(0xFF65D6A3) else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.titleMedium)
+            result.messages.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+        }
+        Text("Nilai ini titik mula untuk perancangan sahaja. Sahkan julat operasi dan kuasa setiap speaker melalui spesifikasi pengeluar serta pengukuran pada aras selamat. Tiada nilai dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
         Text("Preset ialah titik mula umum sahaja. Semak spesifikasi speaker dan respons sebenar. Tetapan tidak dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
