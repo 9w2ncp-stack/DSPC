@@ -8,6 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -24,15 +28,19 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
     private val logs = mutableStateListOf<String>()
@@ -64,6 +72,17 @@ class MainActivity : ComponentActivity() {
     private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
+    private val speakerMapPositions = mutableStateListOf<Offset>().apply {
+        addAll(listOf(
+            Offset(0.25f, 0.20f), Offset(0.75f, 0.20f),
+            Offset(0.25f, 0.34f), Offset(0.75f, 0.34f),
+            Offset(0.20f, 0.73f), Offset(0.80f, 0.73f),
+            Offset(0.35f, 0.88f), Offset(0.65f, 0.88f)
+        ))
+    }
+    private var listenerMapPosition by mutableStateOf(Offset(0.5f, 0.48f))
+    private var alignmentCarWidthCm by mutableStateOf("160")
+    private var alignmentCarLengthCm by mutableStateOf("400")
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
     private var lpfText by mutableStateOf("250")
@@ -129,6 +148,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadChannelSetup()
+        loadAlignmentLayout()
         loadMeasurementSnapshots()
         loadAutoEqChannels()
         loadPeqChannels()
@@ -683,42 +703,210 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun TimeAlignmentScreen() {
-        Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
-        Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
+        Text("TIME ALIGNMENT PRO • VISUAL STAGE", style = MaterialTheme.typography.titleLarge)
+        Text("Tarik ikon CH1–CH8 ke kedudukan speaker. Tarik ikon pendengar untuk mengubah titik fokus bunyi.",
+            style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(10.dp))
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = alignmentCarWidthCm, onValueChange = {
+                if (it.length <= 5 && it.all(Char::isDigit)) alignmentCarWidthCm = it
+            }, modifier = Modifier.weight(1f), label = { Text("Lebar kabin (cm)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+            OutlinedTextField(value = alignmentCarLengthCm, onValueChange = {
+                if (it.length <= 5 && it.all(Char::isDigit)) alignmentCarLengthCm = it
+            }, modifier = Modifier.weight(1f), label = { Text("Panjang kabin (cm)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+        }
         Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(330.dp)) {
-            items((0 until 8).toList()) { index ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CH${index + 1}", modifier = Modifier.width(48.dp))
-                    OutlinedTextField(
-                        value = speakerDistances[index],
-                        onValueChange = { value ->
-                            if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) speakerDistances[index] = value
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(420.dp)
+                .background(Color(0xFF101820), RoundedCornerShape(20.dp))
+                .padding(12.dp)
+        ) {
+            val mapWidth = maxWidth
+            val mapHeight = maxHeight
+            Canvas(Modifier.fillMaxSize()) {
+                val carLeft = size.width * 0.12f
+                val carTop = size.height * 0.025f
+                val carWidth = size.width * 0.76f
+                val carHeight = size.height * 0.95f
+                drawRoundRect(Color(0xFF263746), Offset(carLeft, carTop),
+                    Size(carWidth, carHeight), cornerRadius = CornerRadius(46f, 46f))
+                drawRoundRect(Color(0xFF17232D), Offset(size.width * 0.20f, size.height * 0.16f),
+                    Size(size.width * 0.60f, size.height * 0.67f), cornerRadius = CornerRadius(34f, 34f))
+                drawRoundRect(Color(0xFF354B5C), Offset(size.width * 0.25f, size.height * 0.18f),
+                    Size(size.width * 0.50f, size.height * 0.20f), cornerRadius = CornerRadius(24f, 24f))
+                drawRoundRect(Color(0xFF354B5C), Offset(size.width * 0.25f, size.height * 0.61f),
+                    Size(size.width * 0.50f, size.height * 0.17f), cornerRadius = CornerRadius(20f, 20f))
+                drawRoundRect(Color(0xFF536A79), Offset(size.width * 0.18f, size.height * 0.04f),
+                    Size(size.width * 0.64f, size.height * 0.08f), cornerRadius = CornerRadius(20f, 20f))
+                drawRoundRect(Color(0xFF536A79), Offset(size.width * 0.18f, size.height * 0.86f),
+                    Size(size.width * 0.64f, size.height * 0.08f), cornerRadius = CornerRadius(20f, 20f))
+                drawLine(Color(0xFF607D8B), Offset(size.width * 0.5f, size.height * 0.15f),
+                    Offset(size.width * 0.5f, size.height * 0.84f), 2f)
+            }
+            Text("DEPAN / CERMIN HADAPAN", modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                color = Color.White, fontSize = 10.sp)
+            Text("BELAKANG", modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                color = Color.White, fontSize = 10.sp)
+            speakerMapPositions.forEachIndexed { index, point ->
+                Box(
+                    Modifier.offset(x = mapWidth * point.x - 19.dp, y = mapHeight * point.y - 19.dp)
+                        .size(38.dp).background(Color(0xFF00A8E8), CircleShape)
+                        .pointerInput(index, point) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val current = speakerMapPositions[index]
+                                speakerMapPositions[index] = Offset(
+                                    (current.x + dragAmount.x / size.width).coerceIn(0.08f, 0.92f),
+                                    (current.y + dragAmount.y / size.height).coerceIn(0.08f, 0.92f)
+                                )
+                                alignmentResults = emptyList()
+                                saveAlignmentLayout()
+                            }
                         },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Jarak (cm)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Text("CH${index + 1}", color = Color.White, fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall)
                 }
-                Spacer(Modifier.height(5.dp))
+            }
+            Box(
+                Modifier.offset(x = mapWidth * listenerMapPosition.x - 21.dp,
+                    y = mapHeight * listenerMapPosition.y - 21.dp)
+                    .size(42.dp).background(Color(0xFFFF9F43), CircleShape)
+                    .pointerInput(listenerMapPosition) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            listenerMapPosition = Offset(
+                                (listenerMapPosition.x + dragAmount.x / size.width).coerceIn(0.10f, 0.90f),
+                                (listenerMapPosition.y + dragAmount.y / size.height).coerceIn(0.10f, 0.90f)
+                            )
+                            alignmentResults = emptyList()
+                            saveAlignmentLayout()
+                        }
+                    },
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text("D", color = Color(0xFF17232D), style = MaterialTheme.typography.titleMedium)
             }
         }
-        Button(onClick = {
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("● CH1–CH8: Speaker", color = Color(0xFF168FBF), style = MaterialTheme.typography.labelSmall)
+            Text("● D: Pendengar", color = Color(0xFFE28A32), style = MaterialTheme.typography.labelSmall)
+        }
+        Text("Skala kabin ialah anggaran. Masukkan ukuran kabin sebenar untuk kiraan lebih hampir; kedudukan ikon ialah peta relatif, bukan ukuran fizikal automatik.",
+            style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { calculateMapAlignment() }, modifier = Modifier.fillMaxWidth()) {
+            Text("KIRA DELAY DARIPADA PETA")
+        }
+        OutlinedButton(onClick = {
+            for (i in speakerMapPositions.indices) {
+                speakerMapPositions[i] = listOf(
+                    Offset(0.25f, 0.20f), Offset(0.75f, 0.20f),
+                    Offset(0.25f, 0.34f), Offset(0.75f, 0.34f),
+                    Offset(0.20f, 0.73f), Offset(0.80f, 0.73f),
+                    Offset(0.35f, 0.88f), Offset(0.65f, 0.88f)
+                )[i]
+            }
+            listenerMapPosition = Offset(0.5f, 0.48f)
+            alignmentResults = emptyList()
+            saveAlignmentLayout()
+        }, modifier = Modifier.fillMaxWidth()) { Text("RESET KEDUDUKAN PETA") }
+
+        if (alignmentResults.isNotEmpty()) {
+            Text("CADANGAN DELAY • 8 CHANNEL", style = MaterialTheme.typography.titleMedium)
+            alignmentResults.forEachIndexed { index, delay ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("CH${index + 1} • ${"%.1f".format(speakerDistances[index].toFloatOrNull() ?: 0f)} cm")
+                    Text("${"%.2f".format(delay)} ms", color = Color(0xFF168FBF))
+                }
+            }
+            OutlinedButton(onClick = { alignmentResults = emptyList() }, modifier = Modifier.fillMaxWidth()) {
+                Text("PADAM HASIL KIRAAN")
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+        Text("LARASAN JARAK MANUAL", style = MaterialTheme.typography.titleMedium)
+        Text("Pilihan jika jarak diukur menggunakan pita ukur atau alat pengukuran.", style = MaterialTheme.typography.bodySmall)
+        (0 until 8).forEach { index ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("CH${index + 1}", modifier = Modifier.width(48.dp))
+                OutlinedTextField(
+                    value = speakerDistances[index],
+                    onValueChange = { value ->
+                        if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) {
+                            speakerDistances[index] = value
+                            alignmentResults = emptyList()
+                        }
+                    },
+                    modifier = Modifier.weight(1f), label = { Text("Jarak (cm)") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+        }
+        OutlinedButton(onClick = {
             val values = speakerDistances.map { it.toFloatOrNull() ?: 0f }
             alignmentResults = TimeAlignmentEngine.calculate(values)
-        }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
-        if (alignmentResults.isNotEmpty()) {
-            Text("CADANGAN DELAY (ms)", style = MaterialTheme.typography.titleMedium)
-            alignmentResults.forEachIndexed { index, delay ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("CH${index + 1}")
-                    Text("%.2f ms".format(delay), color = Color(0xFF65D6A3))
-                }
-            }
-            OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
+        }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY DARIPADA JARAK MANUAL") }
+        Text("Formula: speaker paling jauh menjadi rujukan 0 ms; speaker lain menerima kelewatan relatif berdasarkan perbezaan jarak dan kelajuan bunyi anggaran 343 m/s. Hasil ini cadangan sahaja dan belum dihantar ke DSP.",
+            style = MaterialTheme.typography.bodySmall)
+    }
+
+    private fun calculateMapAlignment() {
+        val width = alignmentCarWidthCm.toFloatOrNull()
+        val length = alignmentCarLengthCm.toFloatOrNull()
+        if (width == null || length == null || width <= 0f || length <= 0f) {
+            alignmentResults = emptyList()
+            logs.add(0, "Masukkan lebar dan panjang kabin yang sah.")
+            return
         }
-        Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
+        val distances = speakerMapPositions.map { point ->
+            val dx = (point.x - listenerMapPosition.x) * width
+            val dy = (point.y - listenerMapPosition.y) * length
+            sqrt(dx * dx + dy * dy)
+        }
+        distances.forEachIndexed { index, distance -> speakerDistances[index] = "%.1f".format(distance) }
+        alignmentResults = TimeAlignmentEngine.calculate(distances)
+        saveAlignmentLayout()
+    }
+
+    private fun saveAlignmentLayout() {
+        val prefs = getSharedPreferences("dsp_time_alignment_layout", MODE_PRIVATE)
+        val speakers = JSONArray()
+        speakerMapPositions.forEach { point ->
+            speakers.put(JSONObject().put("x", point.x.toDouble()).put("y", point.y.toDouble()))
+        }
+        prefs.edit().putString("speakers", speakers.toString())
+            .putFloat("listener_x", listenerMapPosition.x).putFloat("listener_y", listenerMapPosition.y)
+            .putString("car_width", alignmentCarWidthCm).putString("car_length", alignmentCarLengthCm).apply()
+    }
+
+    private fun loadAlignmentLayout() {
+        val prefs = getSharedPreferences("dsp_time_alignment_layout", MODE_PRIVATE)
+        val raw = prefs.getString("speakers", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val array = JSONArray(raw)
+                if (array.length() == 8) for (i in 0 until 8) {
+                    val item = array.getJSONObject(i)
+                    speakerMapPositions[i] = Offset(
+                        item.optDouble("x", speakerMapPositions[i].x.toDouble()).toFloat().coerceIn(0.08f, 0.92f),
+                        item.optDouble("y", speakerMapPositions[i].y.toDouble()).toFloat().coerceIn(0.08f, 0.92f)
+                    )
+                }
+            } catch (_: Exception) { }
+        }
+        listenerMapPosition = Offset(
+            prefs.getFloat("listener_x", 0.5f).coerceIn(0.10f, 0.90f),
+            prefs.getFloat("listener_y", 0.48f).coerceIn(0.10f, 0.90f)
+        )
+        alignmentCarWidthCm = prefs.getString("car_width", "160") ?: "160"
+        alignmentCarLengthCm = prefs.getString("car_length", "400") ?: "400"
     }
 
 
