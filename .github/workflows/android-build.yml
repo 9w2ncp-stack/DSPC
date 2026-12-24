@@ -7,6 +7,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DSP_KEYSTORE_BASE64: ${{ secrets.DSP_KEYSTORE_BASE64 }}
+      DSP_KEYSTORE_PASSWORD: ${{ secrets.DSP_KEYSTORE_PASSWORD }}
+      DSP_KEY_ALIAS: ${{ secrets.DSP_KEY_ALIAS }}
+      DSP_KEY_PASSWORD: ${{ secrets.DSP_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,9 +37,7 @@ jobs:
       # DSP_KEYSTORE_BASE64, DSP_KEYSTORE_PASSWORD, DSP_KEY_ALIAS,
       # DSP_KEY_PASSWORD. Never commit the keystore or passwords to the repo.
       - name: Prepare persistent release signing key
-        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
-        env:
-          DSP_KEYSTORE_BASE64: ${{ secrets.DSP_KEYSTORE_BASE64 }}
+        if: ${{ env.DSP_KEYSTORE_BASE64 != '' && env.DSP_KEYSTORE_PASSWORD != '' && env.DSP_KEY_ALIAS != '' && env.DSP_KEY_PASSWORD != '' }}
         run: |
           echo "$DSP_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dsp-release.jks"
           test -s "$RUNNER_TEMP/dsp-release.jks"
@@ -43,9 +46,6 @@ jobs:
         if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
         env:
           DSP_KEYSTORE_PATH: ${{ runner.temp }}/dsp-release.jks
-          DSP_KEYSTORE_PASSWORD: ${{ secrets.DSP_KEYSTORE_PASSWORD }}
-          DSP_KEY_ALIAS: ${{ secrets.DSP_KEY_ALIAS }}
-          DSP_KEY_PASSWORD: ${{ secrets.DSP_KEY_PASSWORD }}
         run: gradle assembleRelease
 
       - name: Upload signed release APK (in-place upgrade)
