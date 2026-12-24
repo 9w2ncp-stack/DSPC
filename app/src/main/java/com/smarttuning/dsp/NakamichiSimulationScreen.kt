@@ -70,6 +70,7 @@ fun NakamichiSimulationScreen() {
     var brand by remember { mutableStateOf("NAKAMICHI") }
     var model by remember { mutableStateOf("NDSK4085AU") }
     var page by remember { mutableStateOf("HOME") }
+    var presetMessage by remember { mutableStateOf("") }
     var channel by remember { mutableIntStateOf(restoredInt("channel", 1).coerceIn(1, 8)) }
     var preset by remember { mutableIntStateOf(restoredInt("preset", 1).coerceIn(1, 6)) }
     var delayUnit by remember { mutableStateOf(restoredString("delayUnit", "MS").takeIf { it in listOf("MS", "CM", "INCH") } ?: "MS") }
@@ -326,9 +327,14 @@ fun NakamichiSimulationScreen() {
                                         put("S_FILTER", if (filterMode == "Bypass") 1f else 0f)
                                         put("S_DELAYUNIT", when (delayUnit) { "CM" -> 1f; "INCH" -> 2f; else -> 0f })
                                     }
+                                    presetMessage = "PR$preset berjaya disimpan pada telefon"
                                 }
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
-                                    saved[preset]?.forEach { (key, value) ->
+                                    val selectedPreset = saved[preset]
+                                    if (selectedPreset == null) {
+                                        presetMessage = "PR$preset masih kosong"
+                                    } else {
+                                    selectedPreset.forEach { (key, value) ->
                                         when {
                                             key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
                                             key.startsWith("LPS") -> lowPassSlope[key.removePrefix("LPS")] = value.coerceIn(6f, 48f)
@@ -352,11 +358,20 @@ fun NakamichiSimulationScreen() {
                                             key == "S_DELAYUNIT" -> delayUnit = when (value.toInt()) { 1 -> "CM"; 2 -> "INCH"; else -> "MS" }
                                         }
                                     }
+                                    presetMessage = "PR$preset berjaya dimuatkan"
+                                    }
                                 })
-                                NkButton("DELETE", false, Modifier.weight(1f)) { saved.remove(preset) }
+                                NkButton("DELETE", false, Modifier.weight(1f)) {
+                                    if (saved.remove(preset) != null) presetMessage = "PR$preset dipadam"
+                                    else presetMessage = "Tiada preset untuk dipadam"
+                                }
                             }
                             Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
-                            Text(if (saved.containsKey(preset)) "Saved locally" else "Empty preset", color = NkMuted, fontSize = 11.sp)
+                            Text(
+                                presetMessage.ifBlank { if (saved.containsKey(preset)) "Saved locally" else "Empty preset" },
+                                color = if (presetMessage.contains("kosong") || presetMessage.contains("Tiada")) NkRed else NkMuted,
+                                fontSize = 11.sp
+                            )
                         }
                         NkButton("Local effect: Flat", false, Modifier.fillMaxWidth()) { }
                         NkSlider("USB", 0f, "0", 0f..100f) { }
