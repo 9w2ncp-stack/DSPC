@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
     private var rtaPeakEnabled by mutableStateOf(true)
     private var rtaFrozen by mutableStateOf(false)
     private var rtaFrozenSpectrum by mutableStateOf<List<Float>>(emptyList())
+    private var rtaAverageStrength by mutableFloatStateOf(0.35f)
+    private var rtaAverageValues by mutableStateOf(List(64) { 0f })
     private var rtaRunning by mutableStateOf(false)
     private var rtaError by mutableStateOf("")
     private var autoEq by mutableStateOf(List(31) { 0f })
@@ -308,7 +310,31 @@ class MainActivity : ComponentActivity() {
         Spacer(Modifier.height(12.dp))
         val liveValues = if (rtaFrozen && rtaFrozenSpectrum.size == 64) rtaFrozenSpectrum else spectrum.toList()
         val displayValues = smoothRta(liveValues, rtaSmoothingRadius)
-        RtaGraph(displayValues, Modifier.fillMaxWidth().height(220.dp), if (rtaPeakEnabled) rtaPeakHold.toList() else null)
+        val peakIndex = displayValues.indices.maxByOrNull { displayValues[it] } ?: 0
+        val peakFrequency = 25.0 * Math.pow(18000.0 / 25.0, (peakIndex + 0.5) / 64.0)
+        val peakLevel = displayValues.getOrElse(peakIndex) { 0f }
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceVariant) {
+            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Text("PEAK FREQUENCY", style = MaterialTheme.typography.labelSmall)
+                    Text(if (peakLevel > 0.001f) "%.0f Hz".format(peakFrequency) else "--",
+                        style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                Column {
+                    Text("RELATIVE LEVEL", style = MaterialTheme.typography.labelSmall)
+                    Text(if (peakLevel > 0.001f) "%.0f%%".format(peakLevel * 100f) else "--",
+                        style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        RtaGraph(displayValues, Modifier.fillMaxWidth().height(190.dp), if (rtaPeakEnabled) rtaPeakHold.toList() else null)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("25 Hz", style = MaterialTheme.typography.labelSmall)
+            Text("1 kHz", style = MaterialTheme.typography.labelSmall)
+            Text("18 kHz", style = MaterialTheme.typography.labelSmall)
+        }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { requestMicAndStart() }, enabled = !rtaRunning) { Text("MULA ANALISIS") }
@@ -322,6 +348,12 @@ class MainActivity : ComponentActivity() {
                     label = { Text(listOf("OFF", "3 BAND", "5 BAND")[radius]) })
             }
         }
+        Text("TEMPORAL AVERAGING • %.0f%%".format(rtaAverageStrength * 100f),
+            style = MaterialTheme.typography.labelSmall)
+        Slider(value = rtaAverageStrength, onValueChange = { rtaAverageStrength = it },
+            valueRange = 0.1f..0.9f)
+        Text("Nilai rendah lebih stabil; nilai tinggi lebih responsif.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = rtaPeakEnabled, onClick = { rtaPeakEnabled = !rtaPeakEnabled },
                 label = { Text(if (rtaPeakEnabled) "PEAK HOLD ON" else "PEAK HOLD OFF") })
