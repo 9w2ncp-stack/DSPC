@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
     private var measurementLabelB by mutableStateOf("Ukuran B")
     private var measurementMessage by mutableStateOf("")
     private var measurementExport by mutableStateOf("")
+    private var masterTuningReport by mutableStateOf("")
     private lateinit var ble: BleDiscoveryManager
     private var rta: RtaEngine? = null
 
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
                             FilterChip(selected = page == "SETUP", onClick = { page = "SETUP" }, label = { Text("CHANNEL SETUP") })
                             FilterChip(selected = page == "PROFILES", onClick = { page = "PROFILES" }, label = { Text("PROFILES") })
                             FilterChip(selected = page == "MEASURE", onClick = { page = "MEASURE" }, label = { Text("MEASURE LAB") })
+                            FilterChip(selected = page == "MASTER", onClick = { page = "MASTER" }, label = { Text("MASTER TUNE") })
                         }
                         Spacer(Modifier.height(12.dp))
                         when (page) {
@@ -135,12 +137,32 @@ class MainActivity : ComponentActivity() {
                             "SETUP" -> ChannelSetupScreen()
                             "PROFILES" -> ProfileManagerScreen()
                             "MEASURE" -> MeasurementLabScreen()
+                            "MASTER" -> MasterTuningScreen()
                             else -> DspScreen()
                         }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun MasterTuningScreen() {
+        Text("MASTER AUTO TUNING • 8 CHANNEL", style = MaterialTheme.typography.titleLarge)
+        Text("Gabungan analisis EQ, crossover, jarak dan konfigurasi speaker. Semua hasil ialah cadangan manual.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = {
+            masterTuningReport = MasterTuningEngine.analyze(
+                spectrum.toList(), speakerDistances.map { it.toFloatOrNull() ?: 0f },
+                channelRoles.toList(), channelPositions.toList(), crossoverProfile,
+                hpfText.toIntOrNull(), lpfText.toIntOrNull(), crossoverSlope, polarityStates.toList()
+            )
+        }, modifier = Modifier.fillMaxWidth()) { Text("JANA ANALISIS MASTER") }
+        if (masterTuningReport.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(masterTuningReport, style = MaterialTheme.typography.bodyMedium)
+        }
+        Text("Mikrofon telefon tidak terkalibrasi. Phase akustik memerlukan kaedah pengukuran khusus. Tiada tetapan dihantar ke Stellar DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
