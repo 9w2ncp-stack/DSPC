@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var eqCopyTargetChannel by mutableIntStateOf(2)
     private var eqSnapshotA by mutableStateOf<List<Float>>(emptyList())
     private var eqSnapshotB by mutableStateOf<List<Float>>(emptyList())
+    private var eqUndoStack by mutableStateOf<List<List<Float>>>(emptyList())
+    private var eqRedoStack by mutableStateOf<List<List<Float>>>(emptyList())
     private var eqCompareMessage by mutableStateOf("")
     private var autoEqExport by mutableStateOf("")
     private var autoEqMessage by mutableStateOf("")
@@ -192,6 +194,8 @@ class MainActivity : ComponentActivity() {
                     selectedChannel = channel
                     autoEqByChannel[channel]?.let { autoEq = it; autoEqReady = true } ?: run { autoEqReady = false }
                     autoEqPrevious = emptyList()
+                    eqUndoStack = emptyList()
+                    eqRedoStack = emptyList()
                 }, label = { Text("CH$channel") })
             }
         }
@@ -208,6 +212,7 @@ class MainActivity : ComponentActivity() {
         Button(onClick = {
             if (spectrum.any { it > 0f }) {
                 autoEqPrevious = autoEqByChannel[selectedChannel] ?: emptyList()
+                pushEqHistory()
                 autoEq = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
                 autoEqReady = true
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
@@ -229,14 +234,12 @@ class MainActivity : ComponentActivity() {
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("${frequencies[index]} Hz", modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = {
-                            autoEq = autoEq.toMutableList().also { it[index] = (it[index] - 0.1f).coerceIn(-3f, 3f) }
-                            autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                            applyEqEdit(autoEq.toMutableList().also { it[index] = (it[index] - 0.1f).coerceIn(-3f, 3f) })
                         }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("−") }
                         Text("%+.1f".format(autoEq[index]), modifier = Modifier.width(42.dp),
                             color = if (autoEq[index] < 0) Color(0xFFFFB86B) else Color(0xFF65D6A3))
                         OutlinedButton(onClick = {
-                            autoEq = autoEq.toMutableList().also { it[index] = (it[index] + 0.1f).coerceIn(-3f, 3f) }
-                            autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                            applyEqEdit(autoEq.toMutableList().also { it[index] = (it[index] + 0.1f).coerceIn(-3f, 3f) })
                         }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) { Text("+") }
                         if (autoEqPrevious.size == 31) {
                             Text("Δ %+.1f".format(autoEq[index] - autoEqPrevious[index]), style = MaterialTheme.typography.bodySmall)
@@ -266,12 +269,16 @@ class MainActivity : ComponentActivity() {
             if (eqSnapshotA.size == 31 && eqSnapshotB.size == 31) {
                 val meanDelta = eqSnapshotA.indices.map { kotlin.math.abs(eqSnapshotB[it] - eqSnapshotA[it]) }.average()
                 Text("A/B Compare • purata beza %.2f dB".format(meanDelta), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { autoEq = eqSnapshotA.toList(); autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq) }) {
+                OutlinedButton(onClick = { applyEqEdit(eqSnapshotA.toList()) }) {
                     Text("PULIHKAN SNAPSHOT A")
                 }
             }
             if (eqCompareMessage.isNotBlank()) Text(eqCompareMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
             Text("PELARASAN MANUAL • langkah 0.1 dB • had ±3 dB", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { undoEq() }, enabled = eqUndoStack.isNotEmpty()) { Text("UNDO") }
+                OutlinedButton(onClick = { redoEq() }, enabled = eqRedoStack.isNotEmpty()) { Text("REDO") }
+            }
             OutlinedButton(onClick = {
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
                 getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
@@ -280,8 +287,7 @@ class MainActivity : ComponentActivity() {
             }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN PELARASAN MANUAL") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
-                    autoEq = List(31) { 0f }
-                    autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+                    applyEqEdit(List(31) { 0f })
                     autoEqReady = false
                     getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
                         .putString("channel_$selectedChannel", JSONArray(autoEq).toString()).apply()
@@ -644,6 +650,38 @@ class MainActivity : ComponentActivity() {
         }, modifier = Modifier.fillMaxWidth()) { Text("IMPORT JSON") }
         Text("Profil disimpan secara setempat. Eksport JSON boleh disalin secara manual. Import hanya memulihkan medan profil yang disokong. Tiada tetapan dihantar ke DSP.",
             style = MaterialTheme.typography.bodySmall)
+    }
+
+    private fun pushEqHistory() {
+        if (autoEq.size != 31) return
+        eqUndoStack = (eqUndoStack + listOf(autoEq.toList())).takeLast(50)
+        eqRedoStack = emptyList()
+    }
+
+    private fun applyEqEdit(values: List<Float>) {
+        if (values.size != 31) return
+        pushEqHistory()
+        autoEq = values.map { if (it.isFinite()) (kotlin.math.round(it.coerceIn(-3f, 3f) * 10f) / 10f) else 0f }
+        autoEqReady = true
+        autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+    }
+
+    private fun undoEq() {
+        val previous = eqUndoStack.lastOrNull() ?: return
+        eqRedoStack = (eqRedoStack + listOf(autoEq.toList())).takeLast(50)
+        eqUndoStack = eqUndoStack.dropLast(1)
+        autoEq = previous
+        autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+        autoEqReady = true
+    }
+
+    private fun redoEq() {
+        val next = eqRedoStack.lastOrNull() ?: return
+        eqUndoStack = (eqUndoStack + listOf(autoEq.toList())).takeLast(50)
+        eqRedoStack = eqRedoStack.dropLast(1)
+        autoEq = next
+        autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
+        autoEqReady = true
     }
 
     private fun loadAutoEqChannels() {
