@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
     private var peqFilterIndex by mutableIntStateOf(0)
     private var peqMessage by mutableStateOf("")
     private var peqChannelSettings by mutableStateOf<Map<Int, List<Triple<Float, Float, Float>>>>(emptyMap())
+    private var eqEditorMode by mutableStateOf("31-Band Graphic EQ")
     private var homeTreble by mutableFloatStateOf(0.5f)
     private var homeMiddle by mutableFloatStateOf(0.5f)
     private var homeBass by mutableFloatStateOf(0.5f)
@@ -434,7 +435,17 @@ class MainActivity : ComponentActivity() {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("PARAMETRIC EQ • MANUAL", style = MaterialTheme.typography.titleMedium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("31-Band Graphic EQ", "Parametric EQ").forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = eqEditorMode == mode,
+                    onClick = { eqEditorMode = mode },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2)
+                ) { Text(if (index == 0) "31-Band" else "Parametric") }
+            }
+        }
+
+        if (eqEditorMode == "Parametric EQ") {\n        Text("PARAMETRIC EQ • MANUAL", style = MaterialTheme.typography.titleMedium)
         Text("CH$selectedChannel • FC minimum 20 Hz • Gain dan Q boleh dilaras manual.",
             style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -479,7 +490,7 @@ class MainActivity : ComponentActivity() {
         }
         if (peqMessage.isNotBlank()) Text(peqMessage, color = Color(0xFF65D6A3), style = MaterialTheme.typography.bodySmall)
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
+        }\n        if (eqEditorMode == "31-Band Graphic EQ") {\n        Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Flat", "Warm", "Bright").forEach { target ->
                 FilterChip(selected = autoEqTarget == target, onClick = { autoEqTarget = target },
@@ -593,7 +604,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun TimeAlignmentScreen() {
+        }\n\n    private fun TimeAlignmentScreen() {
         Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
         Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
