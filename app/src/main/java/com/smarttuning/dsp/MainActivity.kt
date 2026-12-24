@@ -1132,6 +1132,15 @@ class MainActivity : ComponentActivity() {
         autoEqByChannel.forEach { (ch, values) -> eqChannels.put("CH$ch", JSONArray(values)) }
         json.put("autoEqByChannel", eqChannels)
         json.put("distances", JSONArray(speakerDistances))
+        val alignmentMap = JSONArray()
+        speakerMapPositions.forEach { point ->
+            alignmentMap.put(JSONObject().put("x", point.x.toDouble()).put("y", point.y.toDouble()))
+        }
+        json.put("alignmentMap", alignmentMap)
+        json.put("listenerMap", JSONObject().put("x", listenerMapPosition.x.toDouble())
+            .put("y", listenerMapPosition.y.toDouble()))
+        json.put("alignmentCarWidthCm", alignmentCarWidthCm)
+        json.put("alignmentCarLengthCm", alignmentCarLengthCm)
         json.put("crossoverProfile", crossoverProfile)
         json.put("hpf", hpfText)
         json.put("lpf", lpfText)
@@ -1179,6 +1188,18 @@ class MainActivity : ComponentActivity() {
                 autoEqByChannel = restored
             }
             json.optJSONArray("distances")?.let { a -> if (a.length() == 8) for (i in 0 until 8) speakerDistances[i] = a.optString(i, "0") }
+            json.optJSONArray("alignmentMap")?.let { a -> if (a.length() == 8) for (i in 0 until 8) {
+                val item = a.getJSONObject(i)
+                speakerMapPositions[i] = Offset(item.optDouble("x", 0.5).toFloat().coerceIn(0.08f, 0.92f),
+                    item.optDouble("y", 0.5).toFloat().coerceIn(0.08f, 0.92f))
+            } }
+            json.optJSONObject("listenerMap")?.let { item ->
+                listenerMapPosition = Offset(item.optDouble("x", 0.5).toFloat().coerceIn(0.10f, 0.90f),
+                    item.optDouble("y", 0.48).toFloat().coerceIn(0.10f, 0.90f))
+            }
+            alignmentCarWidthCm = json.optString("alignmentCarWidthCm", alignmentCarWidthCm)
+            alignmentCarLengthCm = json.optString("alignmentCarLengthCm", alignmentCarLengthCm)
+            saveAlignmentLayout()
             crossoverProfile = json.optString("crossoverProfile", "Midbass")
             hpfText = json.optString("hpf", "80")
             lpfText = json.optString("lpf", "250")
