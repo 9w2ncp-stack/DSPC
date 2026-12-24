@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,10 +16,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Upload APK
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: DSP-Smart-Tuning-Pro-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Prepare persistent release signing key
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' }}
+        env:
+          DSP_KEYSTORE_BASE64: ${{ secrets.DSP_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p app/signing
+          echo "$DSP_KEYSTORE_BASE64" | base64 --decode > app/signing/release.jks
+
+      - name: Build persistently signed release APK
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        env:
+          DSP_KEYSTORE_PATH: app/signing/release.jks
+          DSP_KEYSTORE_PASSWORD: ${{ secrets.DSP_KEYSTORE_PASSWORD }}
+          DSP_KEY_ALIAS: ${{ secrets.DSP_KEY_ALIAS }}
+          DSP_KEY_PASSWORD: ${{ secrets.DSP_KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Upload persistently signed release APK
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSP-Smart-Tuning-Pro-release-signed
+          path: app/build/outputs/apk/release/app-release.apk
