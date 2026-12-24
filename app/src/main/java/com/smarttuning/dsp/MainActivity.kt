@@ -1183,6 +1183,21 @@ class MainActivity : ComponentActivity() {
             }
             HorizontalDivider()
         }
+        Spacer(Modifier.height(8.dp))
+        Text("EXTENDED COMMAND CATALOG • ${ReferenceProtocolCatalog.commandCount} COMMANDS",
+            style = MaterialTheme.typography.titleMedium)
+        Text("Senarai arahan tambahan daripada APK rujukan. Paparan katalog sahaja; tiada arahan dihantar ke DSP.",
+            style = MaterialTheme.typography.bodySmall)
+        ReferenceProtocolCatalog.groups.forEach { group ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Text(group.name, style = MaterialTheme.typography.labelLarge)
+                group.commands.forEach { command ->
+                    Text("• $command", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF777F86))
+            }
+            HorizontalDivider()
+        }
         Text("Perkara belum disahkan", style = MaterialTheme.typography.titleSmall)
         StellarProtocolResearch.unresolvedItems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
         Text("Mod selamat: tiada paket arahan tulis dihantar. Kawalan DSP kekal dikunci sehingga model dan format protokol disahkan.",
