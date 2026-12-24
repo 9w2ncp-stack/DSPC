@@ -42,6 +42,18 @@ jobs:
           echo "$DSP_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dsp-release.jks"
           test -s "$RUNNER_TEMP/dsp-release.jks"
 
+      - name: Validate persistent release signing key
+        if: ${{ env.DSP_KEYSTORE_BASE64 != '' && env.DSP_KEYSTORE_PASSWORD != '' && env.DSP_KEY_ALIAS != '' && env.DSP_KEY_PASSWORD != '' }}
+        env:
+          DSP_KEYSTORE_PATH: ${{ runner.temp }}/dsp-release.jks
+        run: |
+          set +x
+          if ! keytool -list -keystore "$DSP_KEYSTORE_PATH" -storepass "$DSP_KEYSTORE_PASSWORD" -alias "$DSP_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Release signing key validation failed. Check that DSP_KEYSTORE_BASE64 contains the correct keystore and that DSP_KEYSTORE_PASSWORD and DSP_KEY_ALIAS match it. Do not paste signing passwords into logs or chat."
+            exit 1
+          fi
+          echo "Persistent release signing key and alias validated."
+
       - name: Build signed release APK
         if: ${{ env.DSP_KEYSTORE_BASE64 != '' && env.DSP_KEYSTORE_PASSWORD != '' && env.DSP_KEY_ALIAS != '' && env.DSP_KEY_PASSWORD != '' }}
         env:
