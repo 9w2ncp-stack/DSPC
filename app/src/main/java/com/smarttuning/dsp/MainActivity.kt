@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.pow
 
 class MainActivity : ComponentActivity() {
     private val logs = mutableStateListOf<String>()
@@ -473,7 +474,7 @@ class MainActivity : ComponentActivity() {
             style = MaterialTheme.typography.labelLarge)
         Slider(
             value = kotlin.math.log10(peqFc.coerceIn(20f, 20000f)),
-            onValueChange = { peqFc = kotlin.math.pow(10.0, it.toDouble()).toFloat().coerceIn(20f, 20000f) },
+            onValueChange = { peqFc = 10.0.pow(it.toDouble()).toFloat().coerceIn(20f, 20000f) },
             valueRange = kotlin.math.log10(20f)..kotlin.math.log10(20000f),
             steps = 99
         )
