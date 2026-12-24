@@ -636,8 +636,8 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun PolarityScreen() {
-        Text("SPEAKER PHASE & POLARITY ASSISTANT", style = MaterialTheme.typography.titleLarge)
-        Text("Semakan manual 8-channel • cadangan sahaja, tiada arahan dihantar ke DSP",
+        Text("PHASE ANALYZER PRO • 8 CHANNEL", style = MaterialTheme.typography.titleLarge)
+        Text("Rekod polariti, audit status dan panduan semakan. Tiada arahan dihantar ke DSP.",
             style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         Text("Pilih channel untuk direkodkan", style = MaterialTheme.typography.labelLarge)
@@ -670,8 +670,21 @@ class MainActivity : ComponentActivity() {
         OutlinedTextField(value = polarityNotes, onValueChange = { polarityNotes = it },
             modifier = Modifier.fillMaxWidth(), label = { Text("Catatan ujian (pilihan)") },
             minLines = 2)
+        val phaseSummary = PhaseAnalyzerEngine.summarize(polarityStates.toList())
+        Spacer(Modifier.height(8.dp))
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("PHASE ANALYZER PRO • SEMAKAN 8 CHANNEL", style = MaterialTheme.typography.titleMedium)
+                Text("Disahkan: ${phaseSummary.confirmed}/8  •  Normal: ${phaseSummary.normal}  •  Reverse: ${phaseSummary.reversed}  •  Belum diuji: ${phaseSummary.pending}")
+                Spacer(Modifier.height(4.dp))
+                Text(phaseSummary.advice, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary)
+                Text("Nota: ini analisis rekod manual, bukan pengukuran fasa akustik. Mikrofon mono telefon tidak boleh menentukan polariti/fasa setiap channel secara berasingan.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Text("RINGKASAN 8 CHANNEL", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.fillMaxWidth().height(220.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().height(190.dp)) {
             items((0 until 8).toList()) { channel ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
