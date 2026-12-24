@@ -188,25 +188,25 @@ fun NakamichiSimulationScreen() {
                             listOf("MS", "CM", "INCH").forEach { u -> NkButton(u, delayUnit == u, Modifier.width(70.dp)) { delayUnit = u } }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            NkChannelCard(1, "FL-Full", channel, levels[1] ?: 60f, delays[1] ?: 0f) { channel = it }
-                            NkChannelCard(2, "FR-Full", channel, levels[2] ?: 60f, delays[2] ?: 0f) { channel = it }
+                            NkChannelCard(1, "FL-Full", channel, levels[1] ?: 60f, delays[1] ?: 0f, delayUnit) { channel = it }
+                            NkChannelCard(2, "FR-Full", channel, levels[2] ?: 60f, delays[2] ?: 0f, delayUnit) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            NkChannelCard(3, "RL-Full", channel, levels[3] ?: 60f, delays[3] ?: 0f) { channel = it }
+                            NkChannelCard(3, "RL-Full", channel, levels[3] ?: 60f, delays[3] ?: 0f, delayUnit) { channel = it }
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("CAR", color = Color(0xFF70757B), fontSize = 35.sp)
                                 Text("TIME ALIGNMENT", color = NkMuted, fontSize = 9.sp)
                             }
-                            NkChannelCard(4, "RR-Full", channel, levels[4] ?: 60f, delays[4] ?: 0f) { channel = it }
+                            NkChannelCard(4, "RR-Full", channel, levels[4] ?: 60f, delays[4] ?: 0f, delayUnit) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            NkChannelCard(5, "L-Subwoofer", channel, levels[5] ?: 60f, delays[5] ?: 0f) { channel = it }
-                            NkChannelCard(6, "R-Subwoofer", channel, levels[6] ?: 60f, delays[6] ?: 0f) { channel = it }
+                            NkChannelCard(5, "L-Subwoofer", channel, levels[5] ?: 60f, delays[5] ?: 0f, delayUnit) { channel = it }
+                            NkChannelCard(6, "R-Subwoofer", channel, levels[6] ?: 60f, delays[6] ?: 0f, delayUnit) { channel = it }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            NkChannelCard(7, "NULL", channel, levels[7] ?: 60f, delays[7] ?: 0f) { channel = it }
+                            NkChannelCard(7, "NULL", channel, levels[7] ?: 60f, delays[7] ?: 0f, delayUnit) { channel = it }
                             NkButton("LINK", false, Modifier.width(100.dp)) { }
-                            NkChannelCard(8, "NULL", channel, levels[8] ?: 60f, delays[8] ?: 0f) { channel = it }
+                            NkChannelCard(8, "NULL", channel, levels[8] ?: 60f, delays[8] ?: 0f, delayUnit) { channel = it }
                         }
                         NkSlider("LEVEL CH" + channel, levels[channel] ?: 60f, "0–100", 0f..100f) { levels[channel] = it }
                         val delayUnitModel = when (delayUnit) {
@@ -253,13 +253,18 @@ fun NakamichiSimulationScreen() {
                         val hpSlope = highPassSlope[crossoverKey] ?: 24f
                         val lpSlope = lowPassSlope[crossoverKey] ?: 24f
                         Text("CROSSOVER • CH$channel", color = NkWhite, fontWeight = FontWeight.Bold)
-                        NkSlider("HIGH-PASS FILTER", hp, "Hz", 20f..1000f) { highPass[crossoverKey] = it }
+                        val hpfRange = 20f..(lp - 1f).coerceIn(20f, 1000f)
+                        val lpfRange = (hp + 1f).coerceIn(1000f, 20000f)..20000f
+                        if (hp >= lp) {
+                            Text("AMARAN: HPF mesti lebih rendah daripada LPF. Laraskan frekuensi supaya HPF < LPF.", color = NkRed, fontSize = 12.sp)
+                        }
+                        NkSlider("HIGH-PASS FILTER", hp, "Hz", hpfRange) { highPass[crossoverKey] = it }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(6f, 12f, 18f, 24f, 36f, 48f).forEach { slope ->
                                 NkButton("${slope.toInt()}dB", hpSlope == slope, Modifier.weight(1f)) { highPassSlope[crossoverKey] = slope }
                             }
                         }
-                        NkSlider("LOW-PASS FILTER", lp, "Hz", 1000f..20000f) { lowPass[crossoverKey] = it }
+                        NkSlider("LOW-PASS FILTER", lp, "Hz", lpfRange) { lowPass[crossoverKey] = it }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(6f, 12f, 18f, 24f, 36f, 48f).forEach { slope ->
                                 NkButton("${slope.toInt()}dB", lpSlope == slope, Modifier.weight(1f)) { lowPassSlope[crossoverKey] = slope }
@@ -416,12 +421,19 @@ private fun NkSmallDial(label: String, value: Float, onChange: (Float) -> Unit) 
 }
 
 @Composable
-private fun NkChannelCard(ch: Int, name: String, selected: Int, level: Float, delayMs: Float, onClick: (Int) -> Unit) {
+private fun NkChannelCard(ch: Int, name: String, selected: Int, level: Float, delayMs: Float, delayUnit: String, onClick: (Int) -> Unit) {
+    val unit = when (delayUnit) {
+        "CM" -> DelayUnit.CENTIMETERS
+        "INCH" -> DelayUnit.INCHES
+        else -> DelayUnit.MILLISECONDS
+    }
+    val displayedDelay = NakamichiDelayConverter.fromMilliseconds(delayMs.toDouble(), unit)
+    val delayLabel = when (delayUnit) { "CM" -> "CM"; "INCH" -> "IN"; else -> "MS" }
     Column(Modifier.width(94.dp).background(NkBlack).border(1.dp, if (selected == ch) NkRed else Color(0xFF62666B)).padding(4.dp)) {
         NkButton("CH" + ch, selected == ch, Modifier.fillMaxWidth()) { onClick(ch) }
         Text(name, color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp))
         Text("%.0f".format(level), color = NkWhite, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Text("%.3fMS".format(delayMs), color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+        Text("%.2f%s".format(displayedDelay, delayLabel), color = NkWhite, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
     }
 }
 
