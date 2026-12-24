@@ -5,33 +5,37 @@ import java.util.UUID
 /**
  * Static DEX findings from the user-supplied Nakamichi-K.apk.
  *
- * Confirmed in BTService:
+ * Confirmed:
  * - GATT service AE00; characteristics AE01 and AE02; CCCD UUID 2902.
- * - onCharacteristicChanged reads characteristic.getValue() and passes the
- *   received byte array to an internal parser/dispatcher.
- * - onCharacteristicWrite handles completion and logs GATT write failures
- *   including "Gatt Write Fail!" and "Gatt Write Not Permitted!".
- * - onServicesDiscovered calls internal characteristic initialization.
- * - A separate write helper obtains characteristics from the discovered
- *   services and logs both read and write characteristic UUIDs.
- * - The app enables notifications using setCharacteristicNotification and
- *   writes a descriptor; the descriptor UUID is 2902.
- * - An outgoing worker thread processes queued writes and logs "WriteThread Over!".
- * - An outgoing helper logs three cmdBase bytes before dispatching the send.
+ * - BTService callback onCharacteristicChanged obtains characteristic.getValue()
+ *   and forwards the byte array to BTService.h(byte[]).
+ * - BTService.h(byte[]) delegates to BTService.o0(byte[]), the receive-side
+ *   parser/dispatcher entry point. Its internal packet schema is not decoded yet.
+ * - BTService callback onCharacteristicWrite handles completion and logs
+ *   GATT write failures.
+ * - BTService.e0() obtains discovered GATT services and characteristics and
+ *   logs separate "writeCharacteristic UUID" and "readCharacteristic UUID".
+ * - BTService.h0(...) formats three values from an internal command object
+ *   into the "cmdBase[%d] send - %02X, %02X, %02X" log, then calls an internal
+ *   send/queue helper. This establishes a three-value command-base log, not
+ *   the complete packet format.
+ * - A worker thread drains outgoing work and logs "WriteThread Over!".
+ * - Notification setup uses setCharacteristicNotification and descriptor
+ *   UUID 2902.
  *
- * Not yet decoded:
- * - Exact AE01/AE02 read/write/notify role mapping.
- * - Exact CCCD value and which characteristic receives the descriptor write.
- * - Internal parser and outgoing buffer field layout.
- * - Command IDs, payload lengths, offsets, byte order, scaling and checksum.
- * - ACK/sequence rules and model/firmware compatibility.
+ * Not decoded:
+ * - Which UUID is the write characteristic and which is the notify/read characteristic.
+ * - Exact CCCD value and target characteristic.
+ * - Internal receive parser and outgoing queue/buffer field layout.
+ * - Meaning of the three cmdBase values, command IDs, payload lengths/offsets.
+ * - Byte order, scaling, checksum/CRC, ACK/sequence and firmware compatibility.
  *
  * No guessed packets are transmitted by this project.
  */
 object NakamichiProtocolResearch {
     const val SOURCE_APK = "Nakamichi-K.apk"
     const val APK_PACKAGE_NAMESPACE = "com.tigerapp.nakamichi_application"
-    const val STATUS = "GATT_CALLBACK_AND_CCCD_FOUND_PACKET_SCHEMA_UNDECODED"
+    const val STATUS = "RECEIVE_DISPATCH_AND_COMMAND_BASE_LOG_IDENTIFIED_SCHEMA_UNDECODED"
 
     val serviceUuid: UUID =
         UUID.fromString("0000ae00-0000-1000-8000-00805f9b34fb")
@@ -46,27 +50,26 @@ object NakamichiProtocolResearch {
 
     val confirmedEvidence: List<String> = listOf(
         "BTService DEX class and BluetoothGattCallback subclass",
-        "GATT service UUID AE00 and characteristic UUIDs AE01/AE02",
-        "CCCD descriptor UUID 2902",
-        "onCharacteristicChanged obtains the byte[] value and forwards it to an internal handler",
-        "onCharacteristicWrite handles callback status and logs write failures",
-        "onServicesDiscovered invokes internal characteristic initialization",
-        "Service helper resolves characteristics and logs read/write UUIDs",
-        "Notification activation uses setCharacteristicNotification and descriptor write",
-        "Queued outgoing writes are processed by a worker thread",
-        "Outgoing command logger records three cmdBase bytes"
+        "GATT service AE00, characteristics AE01/AE02 and CCCD descriptor 2902",
+        "onCharacteristicChanged reads byte[] and forwards it to BTService.h(byte[])",
+        "BTService.h(byte[]) delegates to BTService.o0(byte[]) receive handler",
+        "onCharacteristicWrite handles GATT write completion and failures",
+        "BTService.e0() resolves separate read and write characteristics",
+        "BTService.h0(...) logs three command-base values and invokes an internal send helper",
+        "Outgoing worker thread drains queued writes",
+        "Notification activation uses setCharacteristicNotification and descriptor write"
     )
 
     val unresolvedItems: List<String> = listOf(
-        "AE01/AE02 direction and notification mapping",
+        "AE01/AE02 write and notification role mapping",
         "CCCD target characteristic and descriptor value",
-        "Incoming byte-array parser and message dispatch schema",
-        "Outgoing queue/buffer offsets and packet framing",
-        "Command identifiers and EQ/mixer/delay/crossover payload encoding",
-        "Byte order, scaling, checksum/CRC and ACK/sequence behaviour",
-        "Supported Nakamichi models and firmware compatibility"
+        "Receive parser o0(byte[]) packet structure",
+        "Outgoing queue and buffer layout",
+        "Meaning of cmdBase values and command identifiers",
+        "EQ, mixer, delay and crossover payload encoding/scaling",
+        "Byte order, checksum/CRC, ACK/sequence and model/firmware compatibility"
     )
 
-    /** Fail closed until the full wire protocol is decoded and validated. */
+    /** Fail closed until the wire protocol is fully decoded and validated. */
     fun isControlWriteVerified(): Boolean = false
 }
