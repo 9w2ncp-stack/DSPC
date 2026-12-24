@@ -178,11 +178,12 @@ class MainActivity : ComponentActivity() {
                                                 rowItems.forEach { item ->
                                                     val selected = mixerTool == item.first
                                                     Surface(
-                                                        Modifier.weight(1f).height(104.dp),
+                                                        onClick = { mixerTool = item.first },
+                                                        selected = selected,
+                                                        modifier = Modifier.weight(1f).height(104.dp),
                                                         shape = MaterialTheme.shapes.large,
                                                         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                                            else MaterialTheme.colorScheme.surfaceVariant,
-                                                        onClick = { mixerTool = item.first }
+                                                            else MaterialTheme.colorScheme.surfaceVariant
                                                     ) {
                                                         Column(Modifier.fillMaxSize().padding(12.dp),
                                                             verticalArrangement = Arrangement.Center) {
