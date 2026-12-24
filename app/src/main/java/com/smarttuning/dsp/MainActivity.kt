@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
         loadChannelSetup()
         loadMeasurementSnapshots()
         loadAutoEqChannels()
+        loadPeqChannels()
         ble = BleDiscoveryManager(
             this,
             { message -> runOnUiThread { logs.add(0, message) } },
@@ -1060,7 +1061,35 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) { }
         }
         autoEqByChannel = restored
-        restored[selectedChannel]?.let { autoEq = it; autoEqReady = true }
+        autoEq = restored[selectedChannel] ?: List(31) { 0f }
+        autoEqReady = true
+    }
+
+    private fun loadPeqChannels() {
+        val prefs = getSharedPreferences("dsp_parametric_eq", MODE_PRIVATE)
+        val restored = mutableMapOf<Int, List<Triple<Float, Float, Float>>>()
+        for (ch in 1..8) {
+            val raw = prefs.getString("channel_$ch", null) ?: continue
+            try {
+                val array = JSONArray(raw)
+                if (array.length() == 8) {
+                    restored[ch] = List(8) { index ->
+                        val item = array.getJSONObject(index)
+                        Triple(
+                            item.optDouble("fc", 1000.0).toFloat().coerceIn(20f, 20000f),
+                            item.optDouble("gain", 0.0).toFloat().coerceIn(-12f, 12f),
+                            item.optDouble("q", 1.0).toFloat().coerceIn(0.1f, 10f)
+                        )
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+        peqChannelSettings = restored
+        restored[selectedChannel]?.getOrNull(peqFilterIndex)?.let { saved ->
+            peqFc = saved.first
+            peqGain = saved.second
+            peqQ = saved.third
+        }
     }
 
     private fun measurementPrefs() = getSharedPreferences("dsp_measurement_snapshots", MODE_PRIVATE)
