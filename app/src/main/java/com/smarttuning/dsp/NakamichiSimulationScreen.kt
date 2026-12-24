@@ -226,10 +226,27 @@ fun NakamichiSimulationScreen() {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             (1..8).forEach { ch -> NkButton("CH" + ch, channel == ch, Modifier.weight(1f)) { channel = ch } }
                         }
-                        NkEqGraph((0 until 31).map { gains[channel.toString() + ":" + it] ?: 0f }, band) { band = it }
+                        val channelEqValues = (0 until 31).map { gains[channel.toString() + ":" + it] ?: 0f }
+                        NkEqGraph(if (filterMode == "Bypass") List(31) { 0f } else channelEqValues, band) { band = it }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("Reset", "PEQ", "Bypass").forEach { NkButton(it, filterMode == it, Modifier.weight(1f)) { filterMode = it } }
+                            NkButton("Reset", false, Modifier.weight(1f)) {
+                                (0 until 31).forEach { index ->
+                                    gains[channel.toString() + ":" + index] = 0f
+                                    qValues[channel.toString() + ":" + index] = 8.01f
+                                }
+                                filterMode = "PEQ"
+                            }
+                            NkButton("PEQ", filterMode == "PEQ", Modifier.weight(1f)) { filterMode = "PEQ" }
+                            NkButton("Bypass", filterMode == "Bypass", Modifier.weight(1f)) {
+                                filterMode = if (filterMode == "Bypass") "PEQ" else "Bypass"
+                            }
                         }
+                        Text(
+                            if (filterMode == "Bypass") "EQ BYPASS • paparan graf rata; nilai EQ disimpan"
+                            else "EQ AKTIF • PEQ 31-band",
+                            color = if (filterMode == "Bypass") NkRed else NkMuted,
+                            fontSize = 11.sp
+                        )
                         val crossoverKey = channel.toString()
                         val hp = highPass[crossoverKey] ?: 20f
                         val lp = lowPass[crossoverKey] ?: 20000f
