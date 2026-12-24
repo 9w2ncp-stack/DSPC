@@ -304,7 +304,12 @@ fun NakamichiSimulationScreen() {
                         Column(Modifier.fillMaxWidth().background(NkPanel).border(1.dp, Color(0xFF62666B)).padding(12.dp)) {
                             Text("Preset", color = NkWhite, fontSize = 17.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                (1..6).forEach { p -> NkButton("PR" + p, preset == p, Modifier.weight(1f)) { preset = p } }
+                                (1..6).forEach { p ->
+                                    NkButton("PR" + p, preset == p, Modifier.weight(1f)) {
+                                        preset = p
+                                        presetMessage = ""
+                                    }
+                                }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 NkButton("SAVE", false, Modifier.weight(1f)) {
@@ -334,6 +339,19 @@ fun NakamichiSimulationScreen() {
                                     if (selectedPreset == null) {
                                         presetMessage = "PR$preset masih kosong"
                                     } else {
+                                    // Restore as a complete snapshot: values absent from the selected
+                                    // preset return to the screen's documented defaults.
+                                    levels.clear()
+                                    delays.clear()
+                                    phases.clear()
+                                    gains.clear()
+                                    qValues.clear()
+                                    highPass.clear()
+                                    lowPass.clear()
+                                    highPassSlope.clear()
+                                    lowPassSlope.clear()
+                                    mixerOn.clear()
+                                    mixerGain.clear()
                                     selectedPreset.forEach { (key, value) ->
                                         when {
                                             key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
