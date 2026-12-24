@@ -996,8 +996,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MeasurementLabScreen() {
-        Text("ADVANCED SOUND MEASUREMENT", style = MaterialTheme.typography.titleLarge)
-        Text("Simpan dua snapshot RTA dan bandingkan perubahan relatif.", style = MaterialTheme.typography.bodySmall)
+        val comparison = SoundMeasurementEngine.compare(measurementA, measurementB)
+        Text("SOUND MEASUREMENT PRO", style = MaterialTheme.typography.titleLarge)
+        Text("Analisis 64 band, perbezaan A/B dan laporan perubahan relatif.", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = measurementLabelA, onValueChange = { measurementLabelA = it.take(24) },
             modifier = Modifier.fillMaxWidth(), label = { Text("Nama ukuran A") }, singleLine = true)
@@ -1010,21 +1011,26 @@ class MainActivity : ComponentActivity() {
             Text("SIMPAN SNAPSHOT B")
         }
         if (measurementMessage.isNotBlank()) Text(measurementMessage, color = Color(0xFF65D6A3))
-        if (measurementA.isNotEmpty()) {
-            Text("$measurementLabelA • 64 band", style = MaterialTheme.typography.labelLarge)
-            RtaGraph(measurementA, Modifier.fillMaxWidth().height(90.dp))
+        if (measurementA.size == 64) {
+            Text("$measurementLabelA • SNAPSHOT A", style = MaterialTheme.typography.labelLarge)
+            RtaGraph(measurementA, Modifier.fillMaxWidth().height(100.dp))
         }
-        if (measurementB.isNotEmpty()) {
-            Text("$measurementLabelB • 64 band", style = MaterialTheme.typography.labelLarge)
-            RtaGraph(measurementB, Modifier.fillMaxWidth().height(90.dp))
+        if (measurementB.size == 64) {
+            Text("$measurementLabelB • SNAPSHOT B", style = MaterialTheme.typography.labelLarge)
+            RtaGraph(measurementB, Modifier.fillMaxWidth().height(100.dp))
         }
-        if (measurementA.size == 64 && measurementB.size == 64) {
-            val differences = measurementA.indices.map { it to (measurementB[it] - measurementA[it]) }
-            Text("PERBANDINGAN A / B", style = MaterialTheme.typography.titleMedium)
-            Text("Purata perbezaan relatif: %.3f".format(differences.map { kotlin.math.abs(it.second) }.average()))
-            differences.sortedByDescending { kotlin.math.abs(it.second) }.take(6).forEach { (index, delta) ->
-                Text("Band ${index + 1}: ${if (delta >= 0) "+" else ""}%.3f".format(delta))
+        if (comparison != null) {
+            Spacer(Modifier.height(8.dp))
+            Text("ANALISIS PERBANDINGAN", style = MaterialTheme.typography.titleMedium)
+            Text("Purata |Δ|: %.3f • Maksimum |Δ|: %.3f".format(comparison.meanAbsoluteDelta, comparison.maxAbsoluteDelta))
+            Text("Band meningkat: ${comparison.increased} • Menurun: ${comparison.decreased} • Kekal: ${comparison.unchanged}")
+            Text("Perubahan paling ketara", style = MaterialTheme.typography.labelLarge)
+            comparison.topChanges.forEach { item ->
+                Text("Band ${item.band} • ${item.frequencyLabel}: ${if (item.delta >= 0f) "+" else ""}%.3f".format(item.delta))
             }
+            Text("Ringkasan: ${comparison.summary}", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text("Simpan snapshot A dan B untuk membuka analisis perbandingan.", style = MaterialTheme.typography.bodySmall)
         }
         OutlinedButton(onClick = {
             measurementExport = exportMeasurementJson()
@@ -1041,7 +1047,7 @@ class MainActivity : ComponentActivity() {
             measurementExport = ""
             measurementMessage = "Snapshot A dan B dipadam."
         }, modifier = Modifier.fillMaxWidth()) { Text("PADAM SNAPSHOT") }
-        Text("Bacaan ini ialah amplitud relatif daripada mikrofon mono telefon, bukan SPL terkalibrasi atau ukuran fasa. Kekalkan aras, sumber dan kedudukan mikrofon yang sama untuk perbandingan bermakna.",
+        Text("Gunakan kedudukan mikrofon, aras bunyi dan sumber audio yang sama. Bacaan telefon ialah amplitud relatif mono, bukan SPL terkalibrasi atau ukuran fasa.",
             style = MaterialTheme.typography.bodySmall)
     }
 
