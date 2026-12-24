@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         loadChannelSetup()
         loadMeasurementSnapshots()
+        loadAutoEqChannels()
         ble = BleDiscoveryManager(
             this,
             { message -> runOnUiThread { logs.add(0, message) } },
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().padding(16.dp)) {
                         Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.headlineSmall)
-                        Text("BUILD #21 • RTA PRO + BLE + AUTO EQ", style = MaterialTheme.typography.labelSmall)
+                        Text("BUILD #22 • AUTO EQ ADVANCED + RTA PRO", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = page == "DSP", onClick = { page = "DSP" }, label = { Text("DSP / BLE") })
@@ -598,6 +599,22 @@ class MainActivity : ComponentActivity() {
         }, modifier = Modifier.fillMaxWidth()) { Text("IMPORT JSON") }
         Text("Profil disimpan secara setempat. Eksport JSON boleh disalin secara manual. Import hanya memulihkan medan profil yang disokong. Tiada tetapan dihantar ke DSP.",
             style = MaterialTheme.typography.bodySmall)
+    }
+
+    private fun loadAutoEqChannels() {
+        val prefs = getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE)
+        val restored = mutableMapOf<Int, List<Float>>()
+        for (ch in 1..8) {
+            val raw = prefs.getString("channel_$ch", null) ?: continue
+            try {
+                val array = JSONArray(raw)
+                if (array.length() == 31) restored[ch] = List(31) {
+                    array.optDouble(it, 0.0).toFloat().coerceIn(-3f, 3f)
+                }
+            } catch (_: Exception) { }
+        }
+        autoEqByChannel = restored
+        restored[selectedChannel]?.let { autoEq = it; autoEqReady = true }
     }
 
     private fun measurementPrefs() = getSharedPreferences("dsp_measurement_snapshots", MODE_PRIVATE)
