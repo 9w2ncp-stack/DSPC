@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
                 var nav by remember { mutableStateOf("CHANNEL") }
                 var mixerTool by remember { mutableStateOf("RTA") }
                 var systemTool by remember { mutableStateOf("PROFILES") }
+                var workflowStep by remember { mutableIntStateOf(1) }
                 Surface(Modifier.fillMaxSize(), color = Color.White) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         Row(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
@@ -179,7 +180,55 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             Surface(Modifier.fillMaxWidth().weight(1f), color = Color.White) {
-                                Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    Text("PANDUAN TUNING • LANGKAH ${workflowStep}/10",
+                                        style = MaterialTheme.typography.labelLarge, color = Color(0xFF168FBF))
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        val workflow = listOf(
+                                            "Sambung DSP", "Channel", "Crossover", "Delay", "Phase",
+                                            "RTA", "EQ", "Mixer", "Analisis", "Simpan"
+                                        )
+                                        workflow.forEachIndexed { index, label ->
+                                            FilterChip(
+                                                selected = workflowStep == index + 1,
+                                                onClick = {
+                                                    workflowStep = index + 1
+                                                    when (index + 1) {
+                                                        1 -> { nav = "MIX"; mixerTool = "BLE" }
+                                                        2, 3 -> nav = "CHANNEL"
+                                                        4 -> nav = "DELAY"
+                                                        5 -> { nav = "MIX"; mixerTool = "PHASE" }
+                                                        6 -> { nav = "MIX"; mixerTool = "RTA" }
+                                                        7 -> nav = "EQ"
+                                                        8 -> { nav = "MIX"; mixerTool = "MASTER" }
+                                                        9 -> { nav = "MIX"; mixerTool = "MEASURE" }
+                                                        10 -> { nav = "PRESETS"; systemTool = "PROFILES" }
+                                                    }
+                                                },
+                                                label = { Text("${index + 1}. $label", fontSize = 11.sp) }
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        when (workflowStep) {
+                                            1 -> "Sambungkan dan semak peranti DSP."
+                                            2 -> "Tetapkan peranan dan kedudukan lapan output."
+                                            3 -> "Semak tetapan HPF, LPF dan cerun crossover."
+                                            4 -> "Masukkan jarak speaker untuk kiraan time alignment."
+                                            5 -> "Semak polariti setiap saluran."
+                                            6 -> "Jalankan RTA menggunakan mikrofon telefon."
+                                            7 -> "Laraskan Graphic EQ, Parametric EQ atau cadangan Auto EQ."
+                                            8 -> "Semak kawalan mixer dan laporan master."
+                                            9 -> "Bandingkan bacaan sebelum dan selepas."
+                                            else -> "Simpan profil tuning setempat dan buat semakan akhir."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF777F86)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
                                     when (nav) {
                                         "CHANNEL" -> {
                                             Text("CHANNEL • 8 OUTPUT", style = MaterialTheme.typography.titleLarge)
