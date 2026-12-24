@@ -20,9 +20,38 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug
 
-      - name: Upload debug APK
+      - name: Upload debug APK (development only)
         uses: actions/upload-artifact@v4
         with:
-          name: DSP-Smart-Tuning-Pro-debug-v0.3.2
+          name: DSP-Smart-Tuning-Pro-debug-v0.3.3
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # Configure these GitHub Actions secrets to produce a consistently
+      # signed APK that can upgrade an existing installation:
+      # DSP_KEYSTORE_BASE64, DSP_KEYSTORE_PASSWORD, DSP_KEY_ALIAS,
+      # DSP_KEY_PASSWORD. Never commit the keystore or passwords to the repo.
+      - name: Prepare persistent release signing key
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        env:
+          DSP_KEYSTORE_BASE64: ${{ secrets.DSP_KEYSTORE_BASE64 }}
+        run: |
+          echo "$DSP_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dsp-release.jks"
+          test -s "$RUNNER_TEMP/dsp-release.jks"
+
+      - name: Build signed release APK
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        env:
+          DSP_KEYSTORE_PATH: ${{ runner.temp }}/dsp-release.jks
+          DSP_KEYSTORE_PASSWORD: ${{ secrets.DSP_KEYSTORE_PASSWORD }}
+          DSP_KEY_ALIAS: ${{ secrets.DSP_KEY_ALIAS }}
+          DSP_KEY_PASSWORD: ${{ secrets.DSP_KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Upload signed release APK (in-place upgrade)
+        if: ${{ secrets.DSP_KEYSTORE_BASE64 != '' && secrets.DSP_KEYSTORE_PASSWORD != '' && secrets.DSP_KEY_ALIAS != '' && secrets.DSP_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSP-Smart-Tuning-Pro-release-v0.3.3
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
