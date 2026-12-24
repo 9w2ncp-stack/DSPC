@@ -258,8 +258,28 @@ fun NakamichiSimulationScreen() {
                                         gains.forEach { (k,v) -> put("G" + k, v) }
                                         qValues.forEach { (k,v) -> put("Q" + k, v) }
                                         mixerGain.forEach { (k,v) -> put("M" + k, v) }
+                                        put("S_MAIN", mainLevel); put("S_SUB", subLevel)
+                                        put("S_HIGH", high); put("S_MID", mid); put("S_LOW", low)
+                                        put("S_NOISE", if (noiseGate) 1f else 0f)
                                     }
                                 }
+                                NkButton("LOAD", false, Modifier.weight(1f), onClick = {
+                                    saved[preset]?.forEach { (key, value) ->
+                                        when {
+                                            key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
+                                            key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
+                                            key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
+                                            key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
+                                            key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
+                                            key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
+                                            key == "S_SUB" -> subLevel = value.coerceIn(0f, 100f)
+                                            key == "S_HIGH" -> high = value.coerceIn(-12f, 12f)
+                                            key == "S_MID" -> mid = value.coerceIn(-12f, 12f)
+                                            key == "S_LOW" -> low = value.coerceIn(-12f, 12f)
+                                            key == "S_NOISE" -> noiseGate = value >= 0.5f
+                                        }
+                                    }
+                                })
                                 NkButton("DELETE", false, Modifier.weight(1f)) { saved.remove(preset) }
                             }
                             Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
