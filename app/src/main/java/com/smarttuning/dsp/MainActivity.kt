@@ -1151,7 +1151,27 @@ class MainActivity : ComponentActivity() {
         LazyColumn(Modifier.fillMaxWidth().height(220.dp)) {
             items(logs) { line -> Text(line, style = MaterialTheme.typography.bodySmall); HorizontalDivider() }
         }
-        Text("Kawalan tulis DSP kekal dikunci sehingga protokol Stellar disahkan.", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider(Modifier.padding(vertical = 10.dp))
+        Text("PROTOCOL RESEARCH • APK 9W2NCP", style = MaterialTheme.typography.titleMedium)
+        Text("Bukti arahan yang ditemui dalam APK. Ini belum disahkan sebagai protokol Stellar dan tidak dihantar ke DSP.",
+            style = MaterialTheme.typography.bodySmall)
+        Text("UUID diperhatikan", style = MaterialTheme.typography.labelLarge)
+        StellarProtocolResearch.observedUuids.forEach { uuid ->
+            Text(uuid, style = MaterialTheme.typography.bodySmall)
+        }
+        StellarProtocolResearch.evidence.forEach { item ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text(item.feature, style = MaterialTheme.typography.labelLarge)
+                Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}",
+                    style = MaterialTheme.typography.bodySmall)
+                Text(item.verification, style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+        }
+        Text("Perkara belum disahkan", style = MaterialTheme.typography.titleSmall)
+        StellarProtocolResearch.unresolvedItems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+        Text("Mod selamat: tiada paket arahan tulis dihantar. Kawalan DSP kekal dikunci sehingga model dan format protokol disahkan.",
+            style = MaterialTheme.typography.bodySmall)
     }
 
     private fun requestMicAndStart() {
