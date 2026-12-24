@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun NakamichiSimulationScreen() {
     var selectedTab by remember { mutableStateOf("CHANNEL") }
+    var selectedBrand by remember { mutableStateOf("Nakamichi") }
     var selectedChannel by remember { mutableIntStateOf(1) }
     var selectedBand by remember { mutableIntStateOf(0) }
     var delayUnit by remember { mutableStateOf(DelayUnit.MILLISECONDS) }
@@ -61,9 +62,17 @@ fun NakamichiSimulationScreen() {
     ) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(12.dp)) {
-                Text("NAKAMICHI NDSK4085AU", style = MaterialTheme.typography.titleMedium)
-                Text("SIMULATION MODE • OFFLINE", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                Text("Tetapan simulasi sahaja. Tiada arahan dihantar ke perkakasan DSP.", style = MaterialTheme.typography.bodySmall)
+                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium)
+                Text("UNIVERSAL DSP CONTROL", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                Text("Pilih jenama dan model. Mod ini simulasi sahaja; kawalan perkakasan memerlukan protokol model yang disahkan.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = selectedBrand == "Nakamichi", onClick = { selectedBrand = "Nakamichi" },
+                        label = { Text("NAKAMICHI") })
+                    FilterChip(selected = selectedBrand == "Stellar", onClick = { selectedBrand = "Stellar" },
+                        label = { Text("STELLAR") })
+                }
+                Text(if (selectedBrand == "Nakamichi") "Profil: NDSK4085AU (rujukan UI)" else "Profil: Stellar 8-Channel (susun atur generik)",
+                    style = MaterialTheme.typography.labelMedium)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
