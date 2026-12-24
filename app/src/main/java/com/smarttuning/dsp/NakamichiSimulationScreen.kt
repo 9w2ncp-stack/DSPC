@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,8 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * UI-only Nakamichi NDSK4085AU sandbox.
- * State is held in Compose memory and is never sent to hardware.
+ * Offline simulation only. No Bluetooth, USB or DSP hardware writes are performed.
  */
 @Composable
 fun NakamichiSimulationScreen() {
@@ -36,15 +36,24 @@ fun NakamichiSimulationScreen() {
     var selectedChannel by remember { mutableIntStateOf(1) }
     var selectedBand by remember { mutableIntStateOf(0) }
     var delayUnit by remember { mutableStateOf(DelayUnit.MILLISECONDS) }
-    var delayValue by remember { mutableFloatStateOf(0f) }
-    var level by remember { mutableFloatStateOf(60f) }
-    var gain by remember { mutableFloatStateOf(0f) }
-    var q by remember { mutableFloatStateOf(8.01f) }
     var noiseGate by remember { mutableStateOf(false) }
     var selectedPreset by remember { mutableIntStateOf(1) }
-
+    val levels = remember { mutableStateMapOf<String, Float>() }
+    val delays = remember { mutableStateMapOf<String, Float>() }
+    val polarities = remember { mutableStateMapOf<String, Boolean>() }
+    val gains = remember { mutableStateMapOf<String, Float>() }
+    val qs = remember { mutableStateMapOf<String, Float>() }
+    val mixerOn = remember { mutableStateMapOf<String, Boolean>() }
+    val mixerLevels = remember { mutableStateMapOf<String, Float>() }
+    val presets = remember { mutableStateMapOf<Int, Map<String, Float>>() }
     val channel = NakamichiNDSK4085AU.channels[selectedChannel - 1]
     val frequency = NakamichiNDSK4085AU.eqFrequenciesHz[selectedBand]
+    val channelKey = selectedChannel.toString()
+    val bandKey = "$selectedChannel:$selectedBand"
+    val level = levels[channelKey] ?: 60f
+    val delay = delays[channelKey] ?: 0f
+    val gain = gains[bandKey] ?: 0f
+    val q = qs[bandKey] ?: 1f
 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),
@@ -54,37 +63,23 @@ fun NakamichiSimulationScreen() {
             Column(Modifier.padding(12.dp)) {
                 Text("NAKAMICHI NDSK4085AU", style = MaterialTheme.typography.titleMedium)
                 Text("SIMULATION MODE • OFFLINE", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                Text("Model UI based on Nakamichi-K V1.3.0 screenshots. No hardware commands are sent.",
-                    style = MaterialTheme.typography.bodySmall)
+                Text("Tetapan simulasi sahaja. Tiada arahan dihantar ke perkakasan DSP.", style = MaterialTheme.typography.bodySmall)
             }
         }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("CHANNEL", "EQ", "MIXER", "SYSTEM").forEach { tab ->
-                FilterChip(selected = selectedTab == tab, onClick = { selectedTab = tab },
-                    label = { Text(tab, fontSize = 10.sp) })
+                FilterChip(selected = selectedTab == tab, onClick = { selectedTab = tab }, label = { Text(tab, fontSize = 10.sp) })
             }
         }
-
         when (selectedTab) {
             "CHANNEL" -> {
                 Text("Output Channel • CH1–CH8", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (1..4).forEach { number ->
-                        FilterChip(selected = selectedChannel == number, onClick = { selectedChannel = number },
-                            label = { Text("CH$number") })
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (5..8).forEach { number ->
-                        FilterChip(selected = selectedChannel == number, onClick = { selectedChannel = number },
-                            label = { Text("CH$number") })
-                    }
-                }
-                Text("Label: ${channel.displayedName} • Level: ${level.toInt()}")
-                Slider(value = level, onValueChange = { level = it }, valueRange = 0f..100f)
+                ChannelPicker(selectedChannel) { selectedChannel = it }
+                Text("Label: ${channel.displayedName}")
+                Text("Output level: ${level.toInt()}%")
+                Slider(value = level, onValueChange = { levels[channelKey] = it }, valueRange = 0f..100f)
                 Text("Delay unit")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     DelayUnit.values().forEach { unit ->
                         FilterChip(selected = delayUnit == unit, onClick = { delayUnit = unit },
                             label = { Text(when (unit) {
@@ -94,58 +89,101 @@ fun NakamichiSimulationScreen() {
                             }) })
                     }
                 }
-                Text("Delay: ${"%.3f".format(delayValue)}")
-                Slider(value = delayValue, onValueChange = { delayValue = it }, valueRange = 0f..100f)
-                Text("Polarity / phase: simulation control only")
+                Text("Delay: ${"%.3f".format(delay)} ${delayUnit.name}")
+                Slider(value = delay, onValueChange = { delays[channelKey] = it }, valueRange = 0f..100f)
+                FilterChip(selected = polarities[channelKey] ?: false,
+                    onClick = { polarities[channelKey] = !(polarities[channelKey] ?: false) },
+                    label = { Text(if (polarities[channelKey] == true) "Polarity: 180°" else "Polarity: 0°") })
             }
             "EQ" -> {
                 Text("31-Band Graphic EQ • CH$selectedChannel", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    (1..8).forEach { number ->
-                        FilterChip(selected = selectedChannel == number, onClick = { selectedChannel = number },
-                            label = { Text("CH$number") })
+                ChannelPicker(selectedChannel) { selectedChannel = it }
+                Text("Pilih satu daripada 31 jalur frekuensi:")
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    NakamichiNDSK4085AU.eqFrequenciesHz.forEachIndexed { index, hz ->
+                        FilterChip(selected = selectedBand == index, onClick = { selectedBand = index },
+                            label = { Text("${index + 1}. ${hz} Hz") })
                     }
                 }
-                Text("Band ${selectedBand + 1} • ${frequency} Hz")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = selectedBand == 0, onClick = { selectedBand = 0 }, label = { Text("First") })
-                    FilterChip(selected = selectedBand == 15, onClick = { selectedBand = 15 }, label = { Text("Mid") })
-                    FilterChip(selected = selectedBand == 30, onClick = { selectedBand = 30 }, label = { Text("Last") })
-                }
+                Text("Band ${selectedBand + 1}: ${frequency} Hz")
                 Text("Gain: ${"%.1f".format(gain)} dB")
-                Slider(value = gain, onValueChange = { gain = it }, valueRange = -20f..20f)
+                Slider(value = gain, onValueChange = { gains[bandKey] = it }, valueRange = -20f..20f)
                 Text("Q: ${"%.2f".format(q)}")
-                Slider(value = q, onValueChange = { q = it }, valueRange = 0.1f..20f)
-                Text("HPF 20 Hz • LPF 20 kHz • PEQ / Bypass / Reset are planned UI controls.")
+                Slider(value = q, onValueChange = { qs[bandKey] = it }, valueRange = 0.1f..20f)
+                Text("Nilai EQ disimpan berasingan bagi setiap channel dan band dalam sesi simulasi ini.")
             }
             "MIXER" -> {
-                Text("Mixer • Input source list", style = MaterialTheme.typography.titleSmall)
-                Text("Selected output: CH$selectedChannel")
-                NakamichiNDSK4085AU.mixerInputs.forEach { input ->
-                    var enabled by remember(selectedChannel, input) { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(input)
-                        FilterChip(selected = enabled, onClick = { enabled = !enabled },
-                            label = { Text(if (enabled) "ON" else "OFF") })
+                Text("Mixer Matrix • Input → CH$selectedChannel", style = MaterialTheme.typography.titleSmall)
+                ChannelPicker(selectedChannel) { selectedChannel = it }
+                NakamichiNDSK4085AU.mixerInputs.forEachIndexed { index, input ->
+                    val key = "$selectedChannel:$index"
+                    val enabled = mixerOn[key] ?: false
+                    val inputLevel = mixerLevels[key] ?: 0f
+                    Card {
+                        Column(Modifier.padding(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(input, style = MaterialTheme.typography.titleSmall)
+                                FilterChip(selected = enabled, onClick = { mixerOn[key] = !enabled },
+                                    label = { Text(if (enabled) "ON" else "OFF") })
+                            }
+                            Text("Input level: ${inputLevel.toInt()} dB")
+                            Slider(value = inputLevel, onValueChange = { mixerLevels[key] = it }, valueRange = -60f..12f)
+                        }
                     }
                 }
-                Text("Mixer values are local simulation state only.")
             }
             else -> {
-                Text("System • Preset & Noise Gate", style = MaterialTheme.typography.titleSmall)
+                Text("System • Preset PR1–PR6", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..6).forEach { slot ->
                         FilterChip(selected = selectedPreset == slot, onClick = { selectedPreset = slot },
                             label = { Text("PR$slot") })
                     }
                 }
-                Text("Selected preset: PR$selectedPreset")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = false, onClick = {
+                        val snapshot = mutableMapOf<String, Float>()
+                        levels.forEach { (k, v) -> snapshot["level:$k"] = v }
+                        delays.forEach { (k, v) -> snapshot["delay:$k"] = v }
+                        gains.forEach { (k, v) -> snapshot["gain:$k"] = v }
+                        qs.forEach { (k, v) -> snapshot["q:$k"] = v }
+                        mixerLevels.forEach { (k, v) -> snapshot["mix:$k"] = v }
+                        presets[selectedPreset] = snapshot
+                    }, label = { Text("Save PR$selectedPreset") })
+                    FilterChip(selected = false, onClick = {
+                        presets[selectedPreset]?.forEach { (key, value) ->
+                            val parts = key.split(":", limit = 2)
+                            if (parts.size == 2) when (parts[0]) {
+                                "level" -> levels[parts[1]] = value
+                                "delay" -> delays[parts[1]] = value
+                                "gain" -> gains[parts[1]] = value
+                                "q" -> qs[parts[1]] = value
+                                "mix" -> mixerLevels[parts[1]] = value
+                            }
+                        }
+                    }, label = { Text("Load PR$selectedPreset") })
+                }
                 FilterChip(selected = noiseGate, onClick = { noiseGate = !noiseGate },
                     label = { Text("Noise Gate: ${if (noiseGate) "ON" else "OFF"}") })
-                Text("Local effect: Flat • USB: 0 • Bluetooth: 0")
-                Text("Factory reset is intentionally not implemented in simulation.")
+                Text(if (presets.containsKey(selectedPreset)) "PR$selectedPreset mempunyai data simulasi." else "PR$selectedPreset masih kosong.")
+                Text("Preset disimpan dalam memori sesi sahaja; belum kekal selepas aplikasi ditutup.")
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ChannelPicker(selected: Int, onSelect: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        (0..1).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (1..4).forEach { col ->
+                    val number = row * 4 + col
+                    FilterChip(selected = selected == number, onClick = { onSelect(number) },
+                        label = { Text("CH$number") })
+                }
+            }
+        }
     }
 }
