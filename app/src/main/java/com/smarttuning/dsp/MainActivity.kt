@@ -832,6 +832,15 @@ class MainActivity : ComponentActivity() {
         val eqChannels = JSONObject()
         autoEqByChannel.forEach { (ch, values) -> eqChannels.put("CH$ch", JSONArray(values)) }
         json.put("autoEqByChannel", eqChannels)
+        val peqChannels = JSONObject()
+        peqChannelSettings.forEach { (ch, filters) ->
+            peqChannels.put("CH$ch", JSONArray().apply {
+                filters.forEach { (fc, gain, q) ->
+                    put(JSONObject().put("fc", fc.toDouble()).put("gain", gain.toDouble()).put("q", q.toDouble()))
+                }
+            })
+        }
+        json.put("peqByChannel", peqChannels)
         json.put("distances", JSONArray(speakerDistances))
         json.put("crossoverProfile", crossoverProfile)
         json.put("hpf", hpfText)
@@ -878,6 +887,35 @@ class MainActivity : ComponentActivity() {
                     if (arr != null && arr.length() == 31) restored[ch] = List(31) { arr.optDouble(it, 0.0).toFloat().coerceIn(-3f, 3f) }
                 }
                 autoEqByChannel = restored
+            }
+            json.optJSONObject("peqByChannel")?.let { channels ->
+                val restoredPeq = mutableMapOf<Int, List<Triple<Float, Float, Float>>>()
+                val peqEditor = getSharedPreferences("dsp_parametric_eq", MODE_PRIVATE).edit()
+                for (ch in 1..8) {
+                    val arr = channels.optJSONArray("CH$ch") ?: continue
+                    if (arr.length() == 8) {
+                        val filters = List(8) { index ->
+                            val item = arr.optJSONObject(index) ?: JSONObject()
+                            Triple(
+                                item.optDouble("fc", 1000.0).toFloat().coerceIn(20f, 20000f),
+                                item.optDouble("gain", 0.0).toFloat().coerceIn(-12f, 12f),
+                                item.optDouble("q", 1.0).toFloat().coerceIn(0.1f, 10f)
+                            )
+                        }
+                        restoredPeq[ch] = filters
+                        peqEditor.putString("channel_$ch", JSONArray().apply {
+                            filters.forEach { (fc, gain, q) ->
+                                put(JSONObject().put("fc", fc.toDouble()).put("gain", gain.toDouble()).put("q", q.toDouble()))
+                            }
+                        }.toString())
+                    }
+                }
+                peqChannelSettings = restoredPeq
+                peqEditor.apply()
+                val selectedPeq = restoredPeq[selectedChannel]?.getOrNull(peqFilterIndex)
+                peqFc = selectedPeq?.first ?: 1000f
+                peqGain = selectedPeq?.second ?: 0f
+                peqQ = selectedPeq?.third ?: 1f
             }
             json.optJSONArray("distances")?.let { a -> if (a.length() == 8) for (i in 0 until 8) speakerDistances[i] = a.optString(i, "0") }
             crossoverProfile = json.optString("crossoverProfile", "Midbass")
