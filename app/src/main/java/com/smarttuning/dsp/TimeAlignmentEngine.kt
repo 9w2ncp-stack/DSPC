@@ -7,7 +7,8 @@ package com.smarttuning.dsp
 object TimeAlignmentEngine {
     fun calculate(distancesCm: List<Float>): List<Float> {
         if (distancesCm.isEmpty()) return emptyList()
-        val safe = distancesCm.map { it.coerceAtLeast(0f) }
+        // Invalid sensor/UI values must not propagate NaN or infinity into saved settings.
+        val safe = distancesCm.map { if (it.isFinite()) it.coerceAtLeast(0f) else 0f }
         val farthest = safe.maxOrNull() ?: 0f
         return safe.map { distance ->
             ((farthest - distance) / 34.3f).coerceAtLeast(0f)
