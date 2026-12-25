@@ -72,6 +72,7 @@ fun NakamichiSimulationScreen() {
     var page by remember { mutableStateOf("HOME") }
     var presetMessage by remember { mutableStateOf("") }
     var pendingPresetDelete by remember { mutableStateOf(false) }
+    var pendingPresetSave by remember { mutableStateOf(false) }
     var channel by remember { mutableIntStateOf(restoredInt("channel", 1).coerceIn(1, 8)) }
     var preset by remember { mutableIntStateOf(restoredInt("preset", 1).coerceIn(1, 6)) }
     var delayUnit by remember { mutableStateOf(restoredString("delayUnit", "MS").takeIf { it in listOf("MS", "CM", "INCH") } ?: "MS") }
@@ -316,7 +317,12 @@ fun NakamichiSimulationScreen() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 NkButton("SAVE", false, Modifier.weight(1f)) {
                                     pendingPresetDelete = false
-                                    saved[preset] = buildMap {
+                                    if (saved.containsKey(preset)) {
+                                        pendingPresetSave = true
+                                        presetMessage = "PR$preset sudah ada. Sahkan untuk gantikan."
+                                    } else {
+                                        pendingPresetSave = false
+                                        saved[preset] = buildMap {
                                         levels.forEach { (k,v) -> put("L" + k, v) }
                                         delays.forEach { (k,v) -> put("D" + k, v) }
                                         phases.forEach { (k,v) -> put("P" + k, if (v) 1f else 0f) }
@@ -335,10 +341,12 @@ fun NakamichiSimulationScreen() {
                                         put("S_FILTER", if (filterMode == "Bypass") 1f else 0f)
                                         put("S_DELAYUNIT", when (delayUnit) { "CM" -> 1f; "INCH" -> 2f; else -> 0f })
                                     }
-                                    presetMessage = "PR$preset berjaya disimpan pada telefon"
+                                        presetMessage = "PR$preset berjaya disimpan pada telefon"
+                                    }
                                 }
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
                                     pendingPresetDelete = false
+                                    pendingPresetSave = false
                                     val selectedPreset = saved[preset]
                                     if (selectedPreset == null) {
                                         presetMessage = "PR$preset masih kosong"
@@ -384,11 +392,43 @@ fun NakamichiSimulationScreen() {
                                     }
                                 })
                                 NkButton("DELETE", false, Modifier.weight(1f)) {
+                                    pendingPresetSave = false
                                     if (saved.containsKey(preset)) {
                                         pendingPresetDelete = true
                                         presetMessage = "Sahkan pemadaman PR$preset"
                                     } else {
                                         presetMessage = "Tiada preset untuk dipadam"
+                                    }
+                                }
+                            }
+                            if (pendingPresetSave) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NkButton("CONFIRM OVERWRITE", false, Modifier.weight(1f)) {
+                                        saved[preset] = buildMap {
+                                            levels.forEach { (k,v) -> put("L" + k, v) }
+                                            delays.forEach { (k,v) -> put("D" + k, v) }
+                                            phases.forEach { (k,v) -> put("P" + k, if (v) 1f else 0f) }
+                                            gains.forEach { (k,v) -> put("G" + k, v) }
+                                            qValues.forEach { (k,v) -> put("Q" + k, v) }
+                                            highPass.forEach { (k,v) -> put("HP" + k, v) }
+                                            lowPass.forEach { (k,v) -> put("LP" + k, v) }
+                                            highPassSlope.forEach { (k,v) -> put("HPS" + k, v) }
+                                            lowPassSlope.forEach { (k,v) -> put("LPS" + k, v) }
+                                            mixerOn.forEach { (k,v) -> put("MO" + k, if (v) 1f else 0f) }
+                                            mixerGain.forEach { (k,v) -> put("M" + k, v) }
+                                            put("S_MAIN", mainLevel); put("S_SUB", subLevel)
+                                            put("S_HIGH", high); put("S_MID", mid); put("S_LOW", low)
+                                            put("S_NOISE", if (noiseGate) 1f else 0f)
+                                            put("S_BAND", band.toFloat())
+                                            put("S_FILTER", if (filterMode == "Bypass") 1f else 0f)
+                                            put("S_DELAYUNIT", when (delayUnit) { "CM" -> 1f; "INCH" -> 2f; else -> 0f })
+                                        }
+                                        pendingPresetSave = false
+                                        presetMessage = "PR$preset berjaya digantikan"
+                                    }
+                                    NkButton("CANCEL", false, Modifier.weight(1f)) {
+                                        pendingPresetSave = false
+                                        presetMessage = "Simpan semula dibatalkan"
                                     }
                                 }
                             }
