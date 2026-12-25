@@ -1235,6 +1235,12 @@ class MainActivity : ComponentActivity() {
         if (missing.isNotEmpty()) blePermissionLauncher.launch(missing.toTypedArray()) else ble.startScan()
     }
 
+    override fun onPause() {
+        // Release the microphone whenever the app leaves the foreground.
+        stopRta()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         stopRta()
         if (::ble.isInitialized) ble.close()
