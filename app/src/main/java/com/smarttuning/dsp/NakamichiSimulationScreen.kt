@@ -73,6 +73,7 @@ fun NakamichiSimulationScreen() {
     var presetMessage by remember { mutableStateOf("") }
     var pendingPresetDelete by remember { mutableStateOf(false) }
     var pendingPresetSave by remember { mutableStateOf(false) }
+    var pendingPresetLoad by remember { mutableStateOf(false) }
     var channel by remember { mutableIntStateOf(restoredInt("channel", 1).coerceIn(1, 8)) }
     var preset by remember { mutableIntStateOf(restoredInt("preset", 1).coerceIn(1, 6)) }
     var delayUnit by remember { mutableStateOf(restoredString("delayUnit", "MS").takeIf { it in listOf("MS", "CM", "INCH") } ?: "MS") }
@@ -347,57 +348,74 @@ fun NakamichiSimulationScreen() {
                                 NkButton("LOAD", false, Modifier.weight(1f), onClick = {
                                     pendingPresetDelete = false
                                     pendingPresetSave = false
-                                    val selectedPreset = saved[preset]
-                                    if (selectedPreset == null) {
+                                    if (saved[preset] == null) {
+                                        pendingPresetLoad = false
                                         presetMessage = "PR$preset masih kosong"
                                     } else {
-                                    // Restore as a complete snapshot: values absent from the selected
-                                    // preset return to the screen's documented defaults.
-                                    levels.clear()
-                                    delays.clear()
-                                    phases.clear()
-                                    gains.clear()
-                                    qValues.clear()
-                                    highPass.clear()
-                                    lowPass.clear()
-                                    highPassSlope.clear()
-                                    lowPassSlope.clear()
-                                    mixerOn.clear()
-                                    mixerGain.clear()
-                                    selectedPreset.forEach { (key, value) ->
-                                        when {
-                                            key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
-                                            key.startsWith("LPS") -> lowPassSlope[key.removePrefix("LPS")] = value.coerceIn(6f, 48f)
-                                            key.startsWith("HP") -> highPass[key.removePrefix("HP")] = value.coerceIn(20f, 1000f)
-                                            key.startsWith("LP") -> lowPass[key.removePrefix("LP")] = value.coerceIn(1000f, 20000f)
-                                            key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
-                                            key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
-                                            key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
-                                            key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
-                                            key.startsWith("MO") -> mixerOn[key.removePrefix("MO")] = value >= 0.5f
-                                            key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
-                                            key.startsWith("P") -> key.removePrefix("P").toIntOrNull()?.let { phases[it] = value >= 0.5f }
-                                            key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
-                                            key == "S_SUB" -> subLevel = value.coerceIn(0f, 100f)
-                                            key == "S_HIGH" -> high = value.coerceIn(-12f, 12f)
-                                            key == "S_MID" -> mid = value.coerceIn(-12f, 12f)
-                                            key == "S_LOW" -> low = value.coerceIn(-12f, 12f)
-                                            key == "S_NOISE" -> noiseGate = value >= 0.5f
-                                            key == "S_BAND" -> band = value.toInt().coerceIn(0, 30)
-                                            key == "S_FILTER" -> filterMode = if (value >= 0.5f) "Bypass" else "PEQ"
-                                            key == "S_DELAYUNIT" -> delayUnit = when (value.toInt()) { 1 -> "CM"; 2 -> "INCH"; else -> "MS" }
-                                        }
-                                    }
-                                    presetMessage = "PR$preset berjaya dimuatkan"
+                                        pendingPresetLoad = true
+                                        presetMessage = "Muat PR$preset akan menggantikan tetapan semasa. Sahkan."
                                     }
                                 })
                                 NkButton("DELETE", false, Modifier.weight(1f)) {
                                     pendingPresetSave = false
+                                    pendingPresetLoad = false
                                     if (saved.containsKey(preset)) {
                                         pendingPresetDelete = true
                                         presetMessage = "Sahkan pemadaman PR$preset"
                                     } else {
                                         presetMessage = "Tiada preset untuk dipadam"
+                                    }
+                                }
+                            }
+                            if (pendingPresetLoad) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NkButton("CONFIRM LOAD", false, Modifier.weight(1f)) {
+                                        val selectedPreset = saved[preset]
+                                        if (selectedPreset != null) {
+                                            levels.clear()
+                                            delays.clear()
+                                            phases.clear()
+                                            gains.clear()
+                                            qValues.clear()
+                                            highPass.clear()
+                                            lowPass.clear()
+                                            highPassSlope.clear()
+                                            lowPassSlope.clear()
+                                            mixerOn.clear()
+                                            mixerGain.clear()
+                                            selectedPreset.forEach { (key, value) ->
+                                                when {
+                                                    key.startsWith("HPS") -> highPassSlope[key.removePrefix("HPS")] = value.coerceIn(6f, 48f)
+                                                    key.startsWith("LPS") -> lowPassSlope[key.removePrefix("LPS")] = value.coerceIn(6f, 48f)
+                                                    key.startsWith("HP") -> highPass[key.removePrefix("HP")] = value.coerceIn(20f, 1000f)
+                                                    key.startsWith("LP") -> lowPass[key.removePrefix("LP")] = value.coerceIn(1000f, 20000f)
+                                                    key.startsWith("L") -> key.removePrefix("L").toIntOrNull()?.let { levels[it] = value.coerceIn(0f, 100f) }
+                                                    key.startsWith("D") -> key.removePrefix("D").toIntOrNull()?.let { delays[it] = value.coerceIn(0f, 20f) }
+                                                    key.startsWith("G") -> gains[key.removePrefix("G")] = value.coerceIn(-20f, 20f)
+                                                    key.startsWith("Q") -> qValues[key.removePrefix("Q")] = value.coerceIn(0.1f, 20f)
+                                                    key.startsWith("MO") -> mixerOn[key.removePrefix("MO")] = value >= 0.5f
+                                                    key.startsWith("M") -> mixerGain[key.removePrefix("M")] = value.coerceIn(-60f, 12f)
+                                                    key.startsWith("P") -> key.removePrefix("P").toIntOrNull()?.let { phases[it] = value >= 0.5f }
+                                                    key == "S_MAIN" -> mainLevel = value.coerceIn(0f, 100f)
+                                                    key == "S_SUB" -> subLevel = value.coerceIn(0f, 100f)
+                                                    key == "S_HIGH" -> high = value.coerceIn(-12f, 12f)
+                                                    key == "S_MID" -> mid = value.coerceIn(-12f, 12f)
+                                                    key == "S_LOW" -> low = value.coerceIn(-12f, 12f)
+                                                    key == "S_NOISE" -> noiseGate = value >= 0.5f
+                                                    key == "S_BAND" -> band = value.toInt().coerceIn(0, 30)
+                                                    key == "S_FILTER" -> filterMode = if (value >= 0.5f) "Bypass" else "PEQ"
+                                                    key == "S_DELAYUNIT" -> delayUnit = when (value.toInt()) { 1 -> "CM"; 2 -> "INCH"; else -> "MS" }
+                                                }
+                                            }
+                                            presetMessage = "PR$preset berjaya dimuatkan"
+                                        } else {
+                                            presetMessage = "Preset tidak lagi tersedia"
+                                        }
+                                        pendingPresetLoad = false
+                                    }
+                                    NkButton("CANCEL", false, Modifier.weight(1f)) {
+                                        pendingPresetLoad = false
+                                        presetMessage = "Muat preset dibatalkan"
                                     }
                                 }
                             }
