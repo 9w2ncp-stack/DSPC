@@ -318,6 +318,7 @@ fun NakamichiSimulationScreen() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 NkButton("SAVE", false, Modifier.weight(1f)) {
                                     pendingPresetDelete = false
+                                    pendingPresetLoad = false
                                     if (saved.containsKey(preset)) {
                                         pendingPresetSave = true
                                         presetMessage = "PR$preset sudah ada. Sahkan untuk gantikan."
@@ -370,6 +371,8 @@ fun NakamichiSimulationScreen() {
                             if (pendingPresetLoad) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     NkButton("CONFIRM LOAD", false, Modifier.weight(1f)) {
+                                        pendingPresetSave = false
+                                        pendingPresetDelete = false
                                         val selectedPreset = saved[preset]
                                         if (selectedPreset != null) {
                                             levels.clear()
@@ -422,6 +425,8 @@ fun NakamichiSimulationScreen() {
                             if (pendingPresetSave) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     NkButton("CONFIRM OVERWRITE", false, Modifier.weight(1f)) {
+                                        pendingPresetLoad = false
+                                        pendingPresetDelete = false
                                         saved[preset] = buildMap {
                                             levels.forEach { (k,v) -> put("L" + k, v) }
                                             delays.forEach { (k,v) -> put("D" + k, v) }
@@ -453,6 +458,8 @@ fun NakamichiSimulationScreen() {
                             if (pendingPresetDelete) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     NkButton("CONFIRM DELETE", false, Modifier.weight(1f)) {
+                                        pendingPresetLoad = false
+                                        pendingPresetSave = false
                                         saved.remove(preset)
                                         pendingPresetDelete = false
                                         presetMessage = "PR$preset berjaya dipadam"
