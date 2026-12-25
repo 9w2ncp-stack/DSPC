@@ -407,6 +407,12 @@ fun NakamichiSimulationScreen() {
                             }
                             Text("Name     PR" + preset, color = NkWhite, modifier = Modifier.padding(top = 10.dp))
                             Text(
+                                "Preset tersimpan: ${saved.size}/6  •  Slot dipilih: " + if (saved.containsKey(preset)) "SAVED" else "EMPTY",
+                                color = NkMuted,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Text(
                                 presetMessage.ifBlank { if (saved.containsKey(preset)) "Saved locally" else "Empty preset" },
                                 color = if (presetMessage.contains("kosong") || presetMessage.contains("Tiada")) NkRed else NkMuted,
                                 fontSize = 11.sp
