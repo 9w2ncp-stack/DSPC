@@ -7,23 +7,24 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.sqrt
 
 /**
  * Microphone RTA engine. Relative spectrum only; not calibrated SPL.
+ * The worker thread exclusively owns AudioRecord release to avoid double-release races.
  */
 class RtaEngine(
     private val onSpectrum: (FloatArray) -> Unit,
     private val onError: (String) -> Unit
 ) {
     private val running = AtomicBoolean(false)
-    private var recorder: AudioRecord? = null
-    private var worker: Thread? = null
+    @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var worker: Thread? = null
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = thread(name = "DSP-RTA", priority = Thread.MAX_PRIORITY) {
+            var audio: AudioRecord? = null
             try {
                 val sampleRate = 44100
                 val size = 2048
@@ -34,56 +35,65 @@ class RtaEngine(
                 )
                 if (minBytes <= 0) throw IllegalStateException("Format mikrofon tidak disokong")
                 val bufferBytes = maxOf(minBytes, size * 4)
-                // UNPROCESSED is not supported by every Android device; fall back to MIC.
-                val audio = listOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.MIC)
+                audio = listOf(MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.MIC)
                     .asSequence()
-                    .map { source ->
-                        AudioRecord(source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
-                            AudioFormat.ENCODING_PCM_16BIT, bufferBytes)
+                    .mapNotNull { source ->
+                        runCatching {
+                            AudioRecord(source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
+                                AudioFormat.ENCODING_PCM_16BIT, bufferBytes)
+                        }.getOrNull()
                     }
                     .firstOrNull { candidate ->
                         val ready = candidate.state == AudioRecord.STATE_INITIALIZED
-                        if (!ready) candidate.release()
+                        if (!ready) runCatching { candidate.release() }
                         ready
                     } ?: throw IllegalStateException("Mikrofon gagal dimulakan pada 44.1 kHz")
+
                 recorder = audio
-                val buffer = ShortArray(size)
                 audio.startRecording()
+                val buffer = ShortArray(size)
                 while (running.get()) {
                     val count = audio.read(buffer, 0, size)
-                    if (count == size) {
-                        val magnitudes = fftSpectrum(buffer, sampleRate)
-                        onSpectrum(magnitudes)
-                    } else if (count < 0) {
-                        throw IllegalStateException("Ralat membaca mikrofon: $count")
+                    when {
+                        count == size -> onSpectrum(fftSpectrum(buffer, sampleRate))
+                        count < 0 -> throw IllegalStateException("Ralat membaca mikrofon: $count")
+                        count == 0 -> Thread.yield()
                     }
                 }
-                audio.stop()
-                audio.release()
-                recorder = null
-            } catch (security: SecurityException) {
-                running.set(false)
-                onError("Kebenaran mikrofon diperlukan.")
+            } catch (_: SecurityException) {
+                if (running.get()) onError("Kebenaran mikrofon diperlukan.")
             } catch (error: Exception) {
+                if (running.get()) onError(error.message ?: "Ralat RTA tidak diketahui")
+            } finally {
                 running.set(false)
-                onError(error.message ?: "Ralat RTA tidak diketahui")
-                try { recorder?.release() } catch (_: Exception) {}
+                if (audio != null) {
+                    runCatching { if (audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop() }
+                    runCatching { audio.release() }
+                }
                 recorder = null
+                worker = null
             }
         }
     }
 
     fun stop() {
         running.set(false)
-        // stop() unblocks AudioRecord.read(); the worker owns final release to avoid
-        // racing a second release from the UI thread.
-        try { recorder?.stop() } catch (_: Exception) {}
-        try { worker?.join(1200) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
-        worker = null
-        if (recorder != null) {
-            try { recorder?.release() } catch (_: Exception) {}
-            recorder = null
+        val activeRecorder = recorder
+        if (activeRecorder != null) {
+            runCatching {
+                if (activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) activeRecorder.stop()
+            }
         }
+        val activeWorker = worker
+        if (activeWorker != null && activeWorker !== Thread.currentThread()) {
+            try {
+                activeWorker.join(2000)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        // The worker remains the sole owner of release, including if a device driver
+        // takes longer than the join timeout to unblock AudioRecord.read().
     }
 
     private fun fftSpectrum(input: ShortArray, sampleRate: Int): FloatArray {
