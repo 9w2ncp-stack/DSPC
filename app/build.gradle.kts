@@ -12,8 +12,8 @@ android {
         applicationId = "com.smarttuning.dsp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.5.0"
+        versionCode = 24
+        versionName = "0.5.1"
     }
 
     signingConfigs {
