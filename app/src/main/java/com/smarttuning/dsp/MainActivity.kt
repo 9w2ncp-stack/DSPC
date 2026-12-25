@@ -851,6 +851,21 @@ class MainActivity : ComponentActivity() {
         json.put("polarityNotes", polarityNotes)
         json.put("roles", JSONArray(channelRoles))
         json.put("positions", JSONArray(channelPositions))
+        // Three-way crossover values are stored independently from the single-channel crossover.
+        json.put("threeWaySubLpf", threeWaySubLpf)
+        json.put("threeWayMidbassHpf", threeWayMidbassHpf)
+        json.put("threeWayMidbassLpf", threeWayMidbassLpf)
+        json.put("threeWayMidrangeHpf", threeWayMidrangeHpf)
+        json.put("threeWayMidrangeLpf", threeWayMidrangeLpf)
+        json.put("threeWayTweeterHpf", threeWayTweeterHpf)
+        // Home controls are local simulation state; persist them without implying hardware writes.
+        json.put("homeTreble", homeTreble.toDouble())
+        json.put("homeMiddle", homeMiddle.toDouble())
+        json.put("homeBass", homeBass.toDouble())
+        json.put("homeSub", homeSub.toDouble())
+        json.put("homeVolume", homeVolume.toDouble())
+        json.put("homeMainSource", homeMainSource)
+        json.put("homeMixSource", homeMixSource)
         return json
     }
 
@@ -927,7 +942,28 @@ class MainActivity : ComponentActivity() {
             polarityNotes = json.optString("polarityNotes", "")
             json.optJSONArray("roles")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelRoles[i] = a.optString(i, "Tidak ditetapkan") }
             json.optJSONArray("positions")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelPositions[i] = a.optString(i, "Belum ditetapkan") }
+            // Older profiles remain valid; missing three-way fields keep the app defaults.
+            fun restoreFrequency(key: String, fallback: String): String {
+                val value = json.optString(key, fallback).toIntOrNull() ?: return fallback
+                return value.coerceIn(0, 20000).toString()
+            }
+            threeWaySubLpf = restoreFrequency("threeWaySubLpf", "80")
+            threeWayMidbassHpf = restoreFrequency("threeWayMidbassHpf", "80")
+            threeWayMidbassLpf = restoreFrequency("threeWayMidbassLpf", "300")
+            threeWayMidrangeHpf = restoreFrequency("threeWayMidrangeHpf", "300")
+            threeWayMidrangeLpf = restoreFrequency("threeWayMidrangeLpf", "3500")
+            threeWayTweeterHpf = restoreFrequency("threeWayTweeterHpf", "3500")
+            homeTreble = json.optDouble("homeTreble", 0.5).toFloat().coerceIn(0f, 1f)
+            homeMiddle = json.optDouble("homeMiddle", 0.5).toFloat().coerceIn(0f, 1f)
+            homeBass = json.optDouble("homeBass", 0.5).toFloat().coerceIn(0f, 1f)
+            homeSub = json.optDouble("homeSub", 0.5).toFloat().coerceIn(0f, 1f)
+            homeVolume = json.optDouble("homeVolume", 0.82).toFloat().coerceIn(0f, 1f)
+            homeMainSource = json.optString("homeMainSource", "HiLevel")
+                .takeIf { it in listOf("HiLevel", "AUX") } ?: "HiLevel"
+            homeMixSource = json.optString("homeMixSource", "OFF")
+                .takeIf { it in listOf("OFF", "Bluetooth") } ?: "OFF"
             crossoverSummary = null
+            threeWaySummary = null
             alignmentResults = emptyList()
             selectedProfile = name
             profileMessage = "Profil '$name' dimuatkan."
