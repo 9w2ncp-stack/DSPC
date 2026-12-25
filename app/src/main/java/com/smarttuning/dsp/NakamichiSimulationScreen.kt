@@ -312,6 +312,8 @@ fun NakamichiSimulationScreen() {
                                         preset = p
                                         presetMessage = ""
                                         pendingPresetDelete = false
+                                        pendingPresetSave = false
+                                        pendingPresetLoad = false
                                     }
                                 }
                             }
