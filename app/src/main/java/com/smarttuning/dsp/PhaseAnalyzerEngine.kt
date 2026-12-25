@@ -11,8 +11,19 @@ data class PhaseSummary(
 object PhaseAnalyzerEngine {
     fun summarize(states: List<String>): PhaseSummary {
         val safe = states.take(8)
-        val normal = safe.count { it.contains("0°") && it.startsWith("Lulus") }
-        val reversed = safe.count { it.contains("180°") && it.startsWith("Lulus") }
+        var normal = 0
+        var reversed = 0
+
+        safe.forEach { state ->
+            if (!state.startsWith("Lulus")) return@forEach
+            // Match the complete recorded angle. A 180° result must never also
+            // be counted as 0° merely because its text ends in the digit zero.
+            when (state.substringAfter("•", "").trim()) {
+                "0°" -> normal++
+                "180°" -> reversed++
+            }
+        }
+
         val confirmed = normal + reversed
         val pending = (8 - confirmed).coerceAtLeast(0)
         val advice = when {
