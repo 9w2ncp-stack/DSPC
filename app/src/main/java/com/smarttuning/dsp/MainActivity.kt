@@ -152,16 +152,22 @@ class MainActivity : ComponentActivity() {
             var appLanguage by remember {
                 mutableStateOf(getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("language", "ms") ?: "ms")
             }
-            val dspColors = lightColorScheme(
-                primary = Color(0xFF19A9DF),
-                onPrimary = Color.White,
-                secondary = Color(0xFF168FBF),
-                background = Color.White,
-                surface = Color.White,
-                surfaceVariant = Color(0xFFF2F4F6),
-                onSurface = Color(0xFF20252A),
-                onSurfaceVariant = Color(0xFF777F86),
-                outline = Color(0xFF42484D)
+            // Unified high-contrast dark palette: app surfaces are dark, so all default
+            // Material text and controls must use light foreground colors.
+            val dspColors = darkColorScheme(
+                primary = Color(0xFF20B8E8),
+                onPrimary = Color(0xFF061820),
+                secondary = Color(0xFF62D7F5),
+                onSecondary = Color(0xFF06202A),
+                background = Color(0xFF20252B),
+                onBackground = Color(0xFFF4F7FA),
+                surface = Color(0xFF292F36),
+                onSurface = Color(0xFFF4F7FA),
+                surfaceVariant = Color(0xFF363E47),
+                onSurfaceVariant = Color(0xFFD0D8E0),
+                outline = Color(0xFF687582),
+                error = Color(0xFFFF7B72),
+                onError = Color(0xFF2A0806)
             )
             CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
             MaterialTheme(colorScheme = dspColors) {
