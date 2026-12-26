@@ -1,3 +1,6 @@
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -50,6 +53,78 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+}
+
+val launcherIconRes = layout.buildDirectory.dir("generated/res/launcherIcons")
+android.sourceSets.getByName("main").res.srcDir(launcherIconRes)
+
+val generateLauncherIcons = tasks.register("generateLauncherIcons") {
+    val masterIcon = layout.projectDirectory.file("src/main/icon-source/stellar-nakamichi.png")
+    inputs.file(masterIcon)
+    outputs.dir(launcherIconRes)
+
+    doLast {
+        val sourceImage = javax.imageio.ImageIO.read(masterIcon.asFile)
+            ?: throw GradleException("Unable to read STELLAR x Nakamichi launcher artwork")
+        val outputRoot = launcherIconRes.get().asFile
+        val densitySizes = mapOf(
+            "mipmap-mdpi" to 48,
+            "mipmap-hdpi" to 72,
+            "mipmap-xhdpi" to 96,
+            "mipmap-xxhdpi" to 144,
+            "mipmap-xxxhdpi" to 192
+        )
+
+        densitySizes.forEach { (folder, size) ->
+            val icon = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+            val graphics = icon.createGraphics()
+            graphics.setRenderingHint(
+                RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BICUBIC
+            )
+            graphics.setRenderingHint(
+                RenderingHints.KEY_RENDERING,
+                RenderingHints.VALUE_RENDER_QUALITY
+            )
+            graphics.drawImage(sourceImage, 0, 0, size, size, null)
+            graphics.dispose()
+
+            val target = outputRoot.resolve("$folder/ic_launcher.png")
+            target.parentFile.mkdirs()
+            javax.imageio.ImageIO.write(icon, "png", target)
+        }
+
+        val foreground = BufferedImage(432, 432, BufferedImage.TYPE_INT_ARGB)
+        val foregroundGraphics = foreground.createGraphics()
+        foregroundGraphics.setRenderingHint(
+            RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BICUBIC
+        )
+        foregroundGraphics.setRenderingHint(
+            RenderingHints.KEY_RENDERING,
+            RenderingHints.VALUE_RENDER_QUALITY
+        )
+        foregroundGraphics.drawImage(sourceImage, 84, 84, 264, 264, null)
+        foregroundGraphics.dispose()
+
+        val foregroundFile = outputRoot.resolve("drawable-nodpi/stellar_launcher_foreground.png")
+        foregroundFile.parentFile.mkdirs()
+        javax.imageio.ImageIO.write(foreground, "png", foregroundFile)
+
+        val valuesDir = outputRoot.resolve("values")
+        valuesDir.mkdirs()
+        valuesDir.resolve("stellar_launcher_colors.xml").writeText(
+            """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="stellar_launcher_background">#050505</color>
+</resources>
+"""
+        )
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateLauncherIcons)
 }
 
 dependencies {
