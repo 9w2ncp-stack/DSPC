@@ -162,20 +162,26 @@ class MainActivity : ComponentActivity() {
             var appLanguage by remember {
                 mutableStateOf(getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("language", "ms") ?: "ms")
             }
+            var studioMode by remember {
+                mutableStateOf(
+                    if (getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("studio_mode", "PRO") == "EASY")
+                        StudioMode.EASY else StudioMode.PRO
+                )
+            }
             // Unified high-contrast dark palette: app surfaces are dark, so all default
             // Material text and controls must use light foreground colors.
             val dspColors = darkColorScheme(
                 primary = Color(0xFF20B8E8),
                 onPrimary = Color(0xFF061820),
-                secondary = Color(0xFF62D7F5),
-                onSecondary = Color(0xFF06202A),
-                background = Color(0xFF20252B),
+                secondary = Color(0xFF65D6A3),
+                onSecondary = Color(0xFF071B14),
+                background = Color(0xFF101820),
                 onBackground = Color(0xFFF4F7FA),
-                surface = Color(0xFF292F36),
+                surface = Color(0xFF202B36),
                 onSurface = Color(0xFFF4F7FA),
-                surfaceVariant = Color(0xFF363E47),
-                onSurfaceVariant = Color(0xFFD0D8E0),
-                outline = Color(0xFF687582),
+                surfaceVariant = Color(0xFF293846),
+                onSurfaceVariant = Color(0xFFB8C5D0),
+                outline = Color(0xFF526575),
                 error = Color(0xFFFF7B72),
                 onError = Color(0xFF2A0806)
             )
@@ -183,41 +189,48 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
                 BackHandler(enabled = route != "HOME") {
-                    route = if (route == "TOOLS") "HOME" else "TOOLS"
+                    route = "HOME"
                 }
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF101820)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        Row(
-                            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                if (route != "HOME") {
-                                    TextButton(onClick = { route = if (route == "TOOLS") "HOME" else "TOOLS" }) {
-                                        Text("‹ KEMBALI")
-                                    }
-                                }
-                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
-                            }
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                TextButton(onClick = {
-                                    appLanguage = if (appLanguage == "ms") "en" else "ms"
-                                    getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
-                                        .putString("language", appLanguage).apply()
-                                }) {
-                                    Text(if (appLanguage == "ms") "BM | EN" else "EN | BM")
-                                }
-                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
-                            }
-                        }
-                        HorizontalDivider(color = Color(0xFFE0E3E6))
+                        StudioTopBar(
+                            title = when (route) {
+                                "HOME" -> "DSP SMART TUNING PRO"
+                                "TOOLS" -> "STUDIO MODULES"
+                                "RTA" -> "RTA ANALYZER"
+                                "AUTO_EQ" -> "AUTO EQ"
+                                "MASTER" -> "MASTER TUNING"
+                                "CROSSOVER" -> "CROSSOVER DESIGNER"
+                                "ALIGNMENT" -> "TIME ALIGNMENT"
+                                "PHASE" -> "PHASE / POLARITY"
+                                "CHANNEL_SETUP" -> "8-CHANNEL SETUP"
+                                "PROFILES" -> "PROFILE MANAGER"
+                                "MEASURE" -> "MEASUREMENT LAB"
+                                "DSP_CONNECT" -> "DSP CONNECTION"
+                                else -> "DSP SMART TUNING PRO"
+                            },
+                            mode = studioMode,
+                            onModeChange = { selected ->
+                                studioMode = selected
+                                getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
+                                    .putString("studio_mode", selected.name).apply()
+                            },
+                            language = if (appLanguage == "ms") "BM | EN" else "EN | BM",
+                            onLanguageToggle = {
+                                appLanguage = if (appLanguage == "ms") "en" else "ms"
+                                getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
+                                    .putString("language", appLanguage).apply()
+                            },
+                            onBack = if (route != "HOME") ({ route = "HOME" }) else null
+                        )
                         when (route) {
-                            "HOME" -> HomeScreen(
-                                onAdvanced = { route = "TOOLS" },
+                            "HOME" -> StudioDashboard(
+                                mode = studioMode,
+                                selectedPreset = selectedDevicePreset,
+                                onPresetSelect = { slot -> selectedDevicePreset = slot },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                
+                                onNavigate = { selected -> route = selected }
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
