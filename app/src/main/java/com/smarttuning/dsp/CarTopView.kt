@@ -33,6 +33,8 @@ fun CarTopView(
     selectedChannel: Int,
     onSelect: (Int) -> Unit,
     labels: List<String>,
+    distanceLabels: List<String>,
+    unitLabel: String,
     speakerPositions: List<Offset>,
     onSpeakerPositionChange: (Int, Offset) -> Unit,
     driverPosition: Offset,
@@ -49,7 +51,7 @@ fun CarTopView(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(42.dp)) {
-                    listOf(3, 5).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.Start) }
+                    listOf(3, 5).forEach { ChannelReadout(it, selectedChannel, labels, distanceLabels, unitLabel, onSelect, androidx.compose.ui.text.style.TextAlign.Start) }
                 }
                 Canvas(Modifier.weight(1f).height(390.dp).onSizeChanged { canvasSize.value = it }
                     .pointerInput(selectedChannel, dragDriver, canvasSize.value) {
@@ -81,11 +83,11 @@ fun CarTopView(
                     drawCircle(Color(0xFF15232B), 5f, driver)
                 }
                 Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(42.dp)) {
-                    listOf(4, 6).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.End) }
+                    listOf(4, 6).forEach { ChannelReadout(it, selectedChannel, labels, distanceLabels, unitLabel, onSelect, androidx.compose.ui.text.style.TextAlign.End) }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                (7..8).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.Center) }
+                (7..8).forEach { ChannelReadout(it, selectedChannel, labels, distanceLabels, unitLabel, onSelect, androidx.compose.ui.text.style.TextAlign.Center) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onDragDriverChange(false) }, modifier = Modifier.weight(1f)) { Text("GERAK SPEAKER CH$selectedChannel", fontSize = 11.sp) }
@@ -100,10 +102,10 @@ fun CarTopView(
 }
 
 @Composable
-private fun ChannelReadout(channel: Int, selected: Int, labels: List<String>, onSelect: (Int) -> Unit, align: androidx.compose.ui.text.style.TextAlign) {
+private fun ChannelReadout(channel: Int, selected: Int, labels: List<String>, distances: List<String>, unit: String, onSelect: (Int) -> Unit, align: androidx.compose.ui.text.style.TextAlign) {
     Column(horizontalAlignment = when (align) { androidx.compose.ui.text.style.TextAlign.End -> androidx.compose.ui.Alignment.End; androidx.compose.ui.text.style.TextAlign.Center -> androidx.compose.ui.Alignment.CenterHorizontally; else -> androidx.compose.ui.Alignment.Start }) {
         Text(labels.getOrElse(channel-1) { "CH$channel" }, color = if (selected == channel) Color(0xFF20B8E8) else Color(0xFFBFC8CE), fontSize = 11.sp)
-        Text("0.0", color = if (selected == channel) Color(0xFF20B8E8) else Color.White, fontSize = 15.sp)
+        Text(distances.getOrElse(channel-1) { "0.0" } + " " + unit, color = if (selected == channel) Color(0xFF20B8E8) else Color.White, fontSize = 12.sp)
         Text("◖))", color = if (selected == channel) Color(0xFF20B8E8) else Color(0xFF8B9299), fontSize = 15.sp)
         FilterChip(selected = selected == channel, onClick = { onSelect(channel) }, label = { Text("CH$channel", fontSize = 10.sp) })
     }
