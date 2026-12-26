@@ -230,6 +230,10 @@ class MainActivity : ComponentActivity() {
                                 onPresetSelect = { slot -> selectedDevicePreset = slot },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
+                                channelRoles = channelRoles.toList(),
+                                channelPositions = channelPositions.toList(),
+                                speakerDistances = speakerDistances.toList(),
+                                polarityStates = polarityStates.toList(),
                                 onNavigate = { selected -> route = selected }
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
