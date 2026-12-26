@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import kotlin.math.abs
 fun SoundstageDragControl(
     focus: Offset,
     onFocusChange: (Offset) -> Unit,
+    onReset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -34,7 +36,10 @@ fun SoundstageDragControl(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("SMART SOUNDSTAGE DRAG", color = Color.White)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("SMART SOUNDSTAGE DRAG", color = Color.White)
+                Button(onClick = onReset) { Text("RESET") }
+            }
             Text(
                 "Seret titik fokus ke arah bunyi yang anda mahu. Ini pratonton arah, bukan ukuran akustik.",
                 color = Color.LightGray
