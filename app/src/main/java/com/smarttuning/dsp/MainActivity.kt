@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 if (route != "HOME") {
-                                    TextButton(onClick = { route = if (route == "SIMULATOR") "HOME" else "TOOLS" }) {
+                                    TextButton(onClick = { route = "TOOLS" }) {
                                         Text("‹ KEMBALI")
                                     }
                                 }
@@ -180,9 +180,8 @@ class MainActivity : ComponentActivity() {
                                 onAdvanced = { route = "TOOLS" },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                onSimulation = { route = "SIMULATOR" }
+                                
                             )
-                            "SIMULATOR" -> NakamichiSimulationScreen()
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
                             }
@@ -243,7 +242,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit, onSimulation: () -> Unit) {
+    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
@@ -270,45 +269,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
-            Text("Tone Control", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            HomeLevel("Treble", homeTreble) { homeTreble = it }
-            HomeLevel("Middle", homeMiddle) { homeMiddle = it }
-            HomeLevel("Bass", homeBass) { homeBass = it }
-            HomeLevel("SW", homeSub) { homeSub = it }
-            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Color(0xFFE0E3E6))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Main source", color = Color.Gray)
-                    OutlinedButton(onClick = { homeMainSource = if (homeMainSource == "HiLevel") "AUX" else "HiLevel" },
-                        modifier = Modifier.fillMaxWidth()) { Text(homeMainSource, color = Color(0xFF19A9DF)) }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Mix source", color = Color.Gray)
-                    OutlinedButton(onClick = { homeMixSource = if (homeMixSource == "OFF") "Bluetooth" else "OFF" },
-                        modifier = Modifier.fillMaxWidth()) { Text(homeMixSource, color = Color(0xFF19A9DF)) }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text("Main Volume • ${(homeVolume * 100).toInt()}", modifier = Modifier.fillMaxWidth(), color = Color.Gray)
-            Slider(value = homeVolume, onValueChange = { homeVolume = it })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { homeVolume = (homeVolume - 0.02f).coerceAtLeast(0f) }) { Text("−") }
-                Text("◖))", color = Color(0xFF19A9DF), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { homeVolume = (homeVolume + 0.02f).coerceAtMost(1f) }) { Text("+") }
-            }
-            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
+            Text("SAMBUNGAN PERANTI DSP", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
+            Text("Pilih sambungan perkakasan. Kawalan tulis hanya akan dibuka selepas protokol model disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
             Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
                 Icon(Icons.Filled.GraphicEq, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
-                Text("MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
+                Text("BUKA MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
             }
-            OutlinedButton(onClick = onSimulation, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Filled.Settings, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text("ANTARA MUKA SIMULASI DSP")
-            }
-            Text("Kawalan Home ini ialah simulasi setempat sehingga protokol Stellar DSP disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }
 
