@@ -1087,6 +1087,8 @@ class MainActivity : ComponentActivity() {
             CarTopView(selectedChannel = channelSetupSelected,
                 onSelect = { channelSetupSelected = it },
                 labels = (1..8).map { "CH$it" },
+                distanceLabels = List(8) { "0.0" },
+                unitLabel = "CM",
                 speakerPositions = speakerMapPositions.toList(),
                 onSpeakerPositionChange = { channel, point ->
                     if (channel in 0..7) {
