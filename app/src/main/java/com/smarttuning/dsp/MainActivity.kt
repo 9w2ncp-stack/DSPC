@@ -325,13 +325,9 @@ class MainActivity : ComponentActivity() {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Save, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
                             Text("SIMPAN")
                         }
                         OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.FolderOpen, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
                             Text("MUAT")
                         }
                     }
