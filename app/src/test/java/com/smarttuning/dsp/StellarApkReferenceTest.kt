@@ -7,6 +7,11 @@ import org.junit.Test
 
 class StellarApkReferenceTest {
     @Test
+    fun referenceCatalogueContainsAllSeventeenProfiles() {
+        assertEquals(17, StellarApkModelCatalog.models.size)
+    }
+
+    @Test
     fun referenceCatalogueContainsEightOutputProfilesWithThirtyOneBandEq() {
         val eightOutput = StellarApkModelCatalog.models.filter { it.outputs == 8 }
         assertTrue(eightOutput.isNotEmpty())
