@@ -1000,9 +1000,12 @@ class MainActivity : ComponentActivity() {
 
     private fun loadChannelSetup() {
         val prefs = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE)
+        val defaultRoles = listOf("Tweeter", "Tweeter", "Midrange", "Midrange", "Midbass", "Midbass", "Subwoofer", "Subwoofer")
+        val defaultPositions = listOf("Depan kiri", "Depan kanan", "Depan kiri", "Depan kanan",
+            "Depan kiri", "Depan kanan", "Subwoofer / Boot", "Subwoofer / Boot")
         for (i in 0 until 8) {
-            channelRoles[i] = prefs.getString("role_$i", "Tidak ditetapkan") ?: "Tidak ditetapkan"
-            channelPositions[i] = prefs.getString("position_$i", "Belum ditetapkan") ?: "Belum ditetapkan"
+            channelRoles[i] = prefs.getString("role_$i", defaultRoles[i]) ?: defaultRoles[i]
+            channelPositions[i] = prefs.getString("position_$i", defaultPositions[i]) ?: defaultPositions[i]
         }
     }
 
