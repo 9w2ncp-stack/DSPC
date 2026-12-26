@@ -89,6 +89,12 @@ class MainActivity : ComponentActivity() {
     private var polaritySelectedChannel by mutableIntStateOf(1)
     private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
     private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
+    private val speakerMapPositions = mutableStateListOf<Offset>().apply {
+        addAll(listOf(Offset(0.34f,0.22f), Offset(0.66f,0.22f), Offset(0.34f,0.40f), Offset(0.66f,0.40f),
+            Offset(0.34f,0.66f), Offset(0.66f,0.66f), Offset(0.40f,0.84f), Offset(0.60f,0.84f)))
+    }
+    private var driverMapPosition by mutableStateOf(Offset(0.50f,0.52f))
+    private var dragDriverMarker by mutableStateOf(false)
     private var channelSetupSaved by mutableStateOf(false)
     private var profileName by mutableStateOf("My Tuning")
     private var selectedProfile by mutableStateOf("")
@@ -763,7 +769,21 @@ class MainActivity : ComponentActivity() {
             }
             CarTopView(selectedChannel = alignmentSelectedChannel,
                 onSelect = { alignmentSelectedChannel = it },
-                labels = (1..8).map { "CH$it" })
+                labels = (1..8).map { "CH$it" },
+                speakerPositions = speakerMapPositions.toList(),
+                onSpeakerPositionChange = { channel, point ->
+                    if (channel in 0..7) {
+                        speakerMapPositions[channel] = point
+                        saveCabinMapPositions()
+                    }
+                },
+                driverPosition = driverMapPosition,
+                onDriverPositionChange = { point ->
+                    driverMapPosition = point
+                    saveCabinMapPositions()
+                },
+                dragDriver = dragDriverMarker,
+                onDragDriverChange = { dragDriverMarker = it })
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("CH$alignmentSelectedChannel • $channelTitle", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -1065,6 +1085,33 @@ class MainActivity : ComponentActivity() {
             channelRoles[i] = prefs.getString("role_$i", defaultRoles[i]) ?: defaultRoles[i]
             channelPositions[i] = prefs.getString("position_$i", defaultPositions[i]) ?: defaultPositions[i]
         }
+        val mapJson = prefs.getString("speaker_map_positions", null)
+        if (mapJson != null) try {
+            val array = JSONArray(mapJson)
+            if (array.length() == 8) for (i in 0 until 8) {
+                val item = array.optJSONObject(i) ?: continue
+                speakerMapPositions[i] = Offset(item.optDouble("x", 0.5).toFloat().coerceIn(0.04f,0.96f),
+                    item.optDouble("y", 0.5).toFloat().coerceIn(0.03f,0.97f))
+            }
+        } catch (_: Exception) { }
+        val driverJson = prefs.getString("driver_map_position", null)
+        if (driverJson != null) try {
+            val item = JSONObject(driverJson)
+            driverMapPosition = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                item.optDouble("y",0.52).toFloat().coerceIn(0.03f,0.97f))
+        } catch (_: Exception) { }
+    }
+
+    private fun saveCabinMapPositions() {
+        val editor = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE).edit()
+        editor.putString("speaker_map_positions", JSONArray().apply {
+            speakerMapPositions.forEach { point ->
+                put(JSONObject().put("x",point.x.toDouble()).put("y",point.y.toDouble()))
+            }
+        }.toString())
+        editor.putString("driver_map_position", JSONObject().put("x",driverMapPosition.x.toDouble())
+            .put("y",driverMapPosition.y.toDouble()).toString())
+        editor.apply()
     }
 
     private fun saveChannelSetup() {
@@ -1109,6 +1156,13 @@ class MainActivity : ComponentActivity() {
         json.put("polarityNotes", polarityNotes)
         json.put("roles", JSONArray(channelRoles))
         json.put("positions", JSONArray(channelPositions))
+        json.put("speakerMapPositions", JSONArray().apply {
+            speakerMapPositions.forEach { point ->
+                put(JSONObject().put("x",point.x.toDouble()).put("y",point.y.toDouble()))
+            }
+        })
+        json.put("driverMapPosition", JSONObject().put("x",driverMapPosition.x.toDouble())
+            .put("y",driverMapPosition.y.toDouble()))
         // Three-way crossover values are stored independently from the single-channel crossover.
         json.put("threeWaySubLpf", threeWaySubLpf)
         json.put("threeWayMidbassHpf", threeWayMidbassHpf)
@@ -1222,6 +1276,18 @@ class MainActivity : ComponentActivity() {
             polarityNotes = json.optString("polarityNotes", "")
             json.optJSONArray("roles")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelRoles[i] = a.optString(i, "Tidak ditetapkan") }
             json.optJSONArray("positions")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelPositions[i] = a.optString(i, "Belum ditetapkan") }
+            json.optJSONArray("speakerMapPositions")?.let { a ->
+                if (a.length() == 8) for (i in 0 until 8) {
+                    val item = a.optJSONObject(i) ?: continue
+                    speakerMapPositions[i] = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                        item.optDouble("y",0.5).toFloat().coerceIn(0.03f,0.97f))
+                }
+            }
+            json.optJSONObject("driverMapPosition")?.let { item ->
+                driverMapPosition = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                    item.optDouble("y",0.52).toFloat().coerceIn(0.03f,0.97f))
+            }
+            saveCabinMapPositions()
             // Older profiles remain valid; missing three-way fields keep the app defaults.
             fun restoreFrequency(key: String, fallback: String): String {
                 val value = json.optString(key, fallback).toIntOrNull() ?: return fallback
