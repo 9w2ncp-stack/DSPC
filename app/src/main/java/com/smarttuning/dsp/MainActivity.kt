@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -157,6 +158,9 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
+                BackHandler(enabled = route != "HOME") {
+                    route = if (route == "TOOLS") "HOME" else "TOOLS"
+                }
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         Row(
@@ -166,7 +170,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 if (route != "HOME") {
-                                    TextButton(onClick = { route = "TOOLS" }) {
+                                    TextButton(onClick = { route = if (route == "TOOLS") "HOME" else "TOOLS" }) {
                                         Text("‹ KEMBALI")
                                     }
                                 }
@@ -213,28 +217,40 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ToolHubScreen(onSelect: (String) -> Unit) {
-        val tools = listOf(
-            Triple("RTA • Real Time Analyzer", "Paparan spektrum mikrofon 64 band", "RTA"),
-            Triple("AUTO EQ • 31 Band", "Jana dan laras cadangan EQ mengikut channel", "AUTO_EQ"),
-            Triple("MASTER AUTO TUNING", "Gabungan RTA, channel, crossover dan polariti", "MASTER"),
-            Triple("CROSSOVER DESIGNER", "HPF / LPF dan reka bentuk 3-way", "CROSSOVER"),
-            Triple("TIME ALIGNMENT", "Kiraan kelewatan berdasarkan jarak speaker", "ALIGNMENT"),
-            Triple("PHASE / POLARITY", "Rekod dan semak polariti 8 channel", "PHASE"),
-            Triple("8-CHANNEL SETUP", "Tetapkan peranan dan lokasi setiap output", "CHANNEL_SETUP"),
-            Triple("PROFILE MANAGER", "Simpan, muat, eksport dan import profil", "PROFILES"),
-            Triple("MEASUREMENT LAB", "Simpan dan banding bacaan RTA A/B", "MEASURE"),
-            Triple("DSP CONNECTION", "Imbas peranti dan lihat inventori BLE", "DSP_CONNECT")
+        val sections = listOf(
+            "ANALISIS & AUTO TUNING" to listOf(
+                Triple("RTA • REAL TIME ANALYZER", "Spektrum mikrofon 64 band • bacaan relatif", "RTA"),
+                Triple("AUTO EQ • 31 BAND", "Cadangan EQ mengikut channel", "AUTO_EQ"),
+                Triple("MASTER AUTO TUNING", "Analisis gabungan semua tetapan", "MASTER")
+            ),
+            "REKA BENTUK SISTEM AUDIO" to listOf(
+                Triple("CROSSOVER DESIGNER", "HPF / LPF dan reka bentuk 3-way", "CROSSOVER"),
+                Triple("TIME ALIGNMENT", "Kiraan kelewatan berdasarkan jarak speaker", "ALIGNMENT"),
+                Triple("PHASE / POLARITY", "Rekod dan semak polariti 8 channel", "PHASE"),
+                Triple("8-CHANNEL SETUP", "Tetapkan peranan dan lokasi output", "CHANNEL_SETUP")
+            ),
+            "PROFIL & PENGUKURAN" to listOf(
+                Triple("PROFILE MANAGER", "Simpan, muat, eksport dan import profil", "PROFILES"),
+                Triple("MEASUREMENT LAB", "Simpan dan banding bacaan RTA A/B", "MEASURE")
+            ),
+            "SAMBUNGAN PERKAKASAN" to listOf(
+                Triple("DSP CONNECTION", "Pilih sasaran DSP dan semak status sambungan", "DSP_CONNECT")
+            )
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("PUSAT MODUL TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Pilih modul. Semua alat analisis berfungsi secara setempat; penghantaran tetapan ke DSP kekal dikunci sehingga protokol disahkan.",
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("PUSAT KAWALAN TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Semua analisis dan penyediaan profil boleh dibuat tanpa DSP disambungkan. Penulisan tetapan perkakasan kekal dikunci sehingga protokol disahkan.",
                 style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-            tools.forEach { (title, description, route) ->
-                OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(title, style = MaterialTheme.typography.titleSmall)
-                        Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            sections.forEach { (heading, entries) ->
+                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF19A9DF))
+                entries.forEach { (title, description, route) ->
+                    OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleSmall)
+                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        }
                     }
                 }
             }
