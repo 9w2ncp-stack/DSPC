@@ -47,7 +47,12 @@ object CrossoverEngine {
     fun calculate(hpf: Int?, lpf: Int?, slope: Int): CrossoverResult {
         if (hpf == null || lpf == null) return CrossoverResult(false, 0, 0, "Masukkan frekuensi dalam nombor bulat.")
         if (hpf !in 0..20000 || lpf !in 0..20000) return CrossoverResult(false, hpf, lpf, "Frekuensi mesti antara 0 hingga 20000 Hz.")
+        if (hpf > 0 && hpf < 20 || lpf > 0 && lpf < 20) return CrossoverResult(false, hpf, lpf, "Frekuensi aktif minimum ialah 20 Hz.")
         if (hpf > 0 && lpf > 0 && hpf >= lpf) return CrossoverResult(false, hpf, lpf, "HPF mesti lebih rendah daripada LPF, atau tetapkan salah satu kepada 0 (OFF).")
+        if (hpf > 0 && lpf > 0) {
+            val acousticCheck = AcousticCalibrationEngine.validateCrossover(hpf.toFloat(), lpf.toFloat(), slope)
+            if (!acousticCheck.valid) return CrossoverResult(false, hpf, lpf, acousticCheck.issues.joinToString(" "))
+        }
         if (slope !in listOf(12, 18, 24, 36, 48)) return CrossoverResult(false, hpf, lpf, "Slope tidak disokong.")
         return CrossoverResult(true, hpf, lpf, "Tetapan sah untuk semakan.")
     }

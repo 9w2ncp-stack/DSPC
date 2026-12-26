@@ -1,6 +1,8 @@
 # Hardware Integration Completion Gate
 
-Baseline: Build #174 (`82f7dfd30e90ffecf64d8147768aade08c3af527`).
+Software baseline for this audit: Build #187 (`e0ff2fe552bbdc37f01d7368b6d78f2d09af0f96`).
+
+Upgrade work is isolated on `feature/full-audit-from-build187`. This document does not authorize hardware writes or promote a new stable baseline.
 
 ## Targets
 - Stellar 8-channel DSP: independent protocol implementation.
