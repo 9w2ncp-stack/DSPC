@@ -52,8 +52,7 @@ android {
     buildFeatures { compose = true }
 }
 
-// Generate the Android launcher resources from the supplied master artwork.
-// Keeping one source image avoids mismatched logos between density buckets.
+// Generate all launcher densities from one supplied master logo.
 val launcherIconRes = layout.buildDirectory.dir("generated/res/launcherIcons")
 android.sourceSets.getByName("main").res.srcDir(launcherIconRes)
 
@@ -95,7 +94,7 @@ val generateLauncherIcons = tasks.register("generateLauncherIcons") {
             javax.imageio.ImageIO.write(icon, "png", target)
         }
 
-        // Android adaptive icon safe zone: artwork occupies 264 of 432 px.
+        // Adaptive foreground artwork stays inside Android's central 61% safe zone.
         val foreground = java.awt.image.BufferedImage(
             432, 432, java.awt.image.BufferedImage.TYPE_INT_ARGB
         )
@@ -124,17 +123,6 @@ val generateLauncherIcons = tasks.register("generateLauncherIcons") {
 </resources>
 """
         )
-
-        val adaptiveIcon = """<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/stellar_launcher_background" />
-    <foreground android:drawable="@drawable/stellar_launcher_foreground" />
-</adaptive-icon>
-"""
-        val adaptiveDir = outputRoot.resolve("mipmap-anydpi-v26")
-        adaptiveDir.mkdirs()
-        adaptiveDir.resolve("ic_launcher.xml").writeText(adaptiveIcon)
-        adaptiveDir.resolve("ic_launcher_round.xml").writeText(adaptiveIcon)
     }
 }
 
