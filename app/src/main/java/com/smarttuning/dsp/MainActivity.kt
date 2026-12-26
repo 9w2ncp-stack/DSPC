@@ -347,8 +347,7 @@ class MainActivity : ComponentActivity() {
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant
+                shape = MaterialTheme.shapes.large,                color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("MODUL TUNING", style = MaterialTheme.typography.titleMedium)
@@ -697,8 +696,7 @@ class MainActivity : ComponentActivity() {
             Text("PELARASAN MANUAL • langkah 0.1 dB • had ±3 dB", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { undoEq() }, enabled = eqUndoStack.isNotEmpty()) { Text("UNDO") }
-                OutlinedButton(onClick = { redoEq() }, enabled = eqRedoStack.isNotEmpty()) { Text("REDO") }
-            }
+                OutlinedButton(onClick = { redoEq() }, enabled = eqRedoStack.isNotEmpty()) { Text("REDO") }            }
             OutlinedButton(onClick = {
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
                 getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
@@ -1047,8 +1045,7 @@ class MainActivity : ComponentActivity() {
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = polarityNotes, onValueChange = { polarityNotes = it },
-            modifier = Modifier.fillMaxWidth(), label = { Text("Catatan ujian (pilihan)") },
-            minLines = 2)
+            modifier = Modifier.fillMaxWidth(), label = { Text("Catatan ujian (pilihan)") },            minLines = 2)
         val phaseSummary = PhaseAnalyzerEngine.summarize(polarityStates.toList())
         Spacer(Modifier.height(8.dp))
         Card(Modifier.fillMaxWidth()) {
@@ -1397,8 +1394,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Validate imported profiles before writing them to SharedPreferences.
-     * Optional fields remain optional for backwards compatibility with older exports.
-     */
+     * Optional fields remain optional for backwards compatibility with older exports.     */
     private fun validateProfileJson(json: JSONObject): String? {
         if (json.optInt("version", -1) != 1) return "Versi profil tidak disokong."
         val eq = json.optJSONArray("eq") ?: return "Data EQ 31-band tiada."
@@ -1731,6 +1727,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun DspScreen() {
         var selectedTarget by remember { mutableStateOf(DspTarget.STELLAR_8_CHANNEL) }
+        var selectedAudioInput by remember { mutableStateOf("HIGH-LEVEL (DIRECT HU / SPEAKER INPUT)") }
         var showStellarEvidence by remember { mutableStateOf(false) }
         var showNakamichiEvidence by remember { mutableStateOf(false) }
         var showCommandCatalog by remember { mutableStateOf(false) }
@@ -1767,6 +1764,11 @@ class MainActivity : ComponentActivity() {
                     shape = SegmentedButtonDefaults.itemShape(1, 2)
                 ) { Text("NAKAMICHI") }
             }
+
+            DspAudioInputSourcePanel(
+                selectedInput = selectedAudioInput,
+                onInputSelected = { selectedAudioInput = it }
+            )
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -1883,6 +1885,76 @@ class MainActivity : ComponentActivity() {
                 "Mod selamat aktif: tiada penulisan tetapan perkakasan dibenarkan.",
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB86B)
             )
+        }
+    }
+
+    @Composable
+    private fun DspAudioInputSourcePanel(
+        selectedInput: String,
+        onInputSelected: (String) -> Unit
+    ) {
+        val sources = listOf(
+            "HIGH-LEVEL (DIRECT HU / SPEAKER INPUT)" to "Input daripada wayar output speaker radio / Head Unit.",
+            "RCA LOW-LEVEL" to "Input analog daripada output RCA Head Unit atau pemain audio.",
+            "AUX ANALOG" to "Input analog melalui sambungan AUX yang tersedia pada DSP.",
+            "OPTICAL / TOSLINK" to "Audio digital melalui kabel optik; perlukan port Optical IN.",
+            "COAXIAL DIGITAL" to "Audio digital melalui input coaxial; perlukan port Coaxial IN.",
+            "BLUETOOTH AUDIO" to "Audio tanpa wayar; berbeza daripada Bluetooth untuk kawalan DSP.",
+            "USB AUDIO" to "Audio melalui USB jika DSP menyokong USB Audio Input.",
+            "WI-FI AUDIO" to "Audio rangkaian tanpa wayar jika disokong oleh model DSP."
+        )
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("INPUT AUDIO DSP", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Pilih sumber audio yang digunakan dalam sistem. Pilihan ini ialah rekod konfigurasi sahaja dan belum menukar input fizikal DSP.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                sources.forEach { (name, description) ->
+                    val selected = selectedInput == name
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable { onInputSelected(name) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            if (selected) 1.5.dp else 1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        )
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = { onInputSelected(name) }
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(name, style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "PENTING: Port dan sokongan sebenar bergantung pada model serta varian DSP. Aplikasi tidak akan menghantar arahan pertukaran input sebelum protokol disahkan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFFFB86B)
+                )
+            }
         }
     }
 
