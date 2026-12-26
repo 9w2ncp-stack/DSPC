@@ -26,6 +26,7 @@ object StellarApkModelCatalog {
         StellarReferenceModel(61703, "AK810", 14, 10, 31),
         StellarReferenceModel(61704, "AK610P", 16, 10, 31),
         StellarReferenceModel(61705, "AK810BS", 18, 10, 31),
+        StellarReferenceModel(61706, "AK600", 12, 6, 31),
         StellarReferenceModel(61707, "AK808", 12, 8, 31),
         StellarReferenceModel(61712, "AX-812", 14, 12, 31),
         StellarReferenceModel(61713, "DB100.4", 16, 10, 31),
