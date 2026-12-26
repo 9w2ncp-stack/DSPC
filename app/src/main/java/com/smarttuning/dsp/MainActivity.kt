@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,9 @@ import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.SettingsInputComponent
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.CompositionLocalProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.pow
@@ -65,7 +71,14 @@ class MainActivity : ComponentActivity() {
     private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
     private var alignmentTemperatureText by mutableStateOf("20")
+    private val channelGainDb = mutableStateListOf<Float>().apply { repeat(8) { add(0f) } }
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
+    private var alignmentSelectedChannel by mutableIntStateOf(1)
+    private var alignmentUnit by mutableStateOf("CM")
+    private var alignmentLinkPairs by mutableStateOf(false)
+    private var soundstageFocusPosition by mutableStateOf(Offset(0.50f, 0.50f))
+    private var soundstageMapScaleCm by mutableStateOf("")
+    private var channelSetupSelected by mutableIntStateOf(1)
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
     private var lpfText by mutableStateOf("250")
@@ -84,6 +97,12 @@ class MainActivity : ComponentActivity() {
     private var polaritySelectedChannel by mutableIntStateOf(1)
     private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
     private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
+    private val speakerMapPositions = mutableStateListOf<Offset>().apply {
+        addAll(listOf(Offset(0.34f,0.22f), Offset(0.66f,0.22f), Offset(0.34f,0.40f), Offset(0.66f,0.40f),
+            Offset(0.34f,0.66f), Offset(0.66f,0.66f), Offset(0.40f,0.84f), Offset(0.60f,0.84f)))
+    }
+    private var driverMapPosition by mutableStateOf(Offset(0.50f,0.52f))
+    private var dragDriverMarker by mutableStateOf(false)
     private var channelSetupSaved by mutableStateOf(false)
     private var profileName by mutableStateOf("My Tuning")
     private var selectedProfile by mutableStateOf("")
@@ -131,6 +150,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadChannelSetup()
+        loadChannelGains()
         loadMeasurementSnapshots()
         loadAutoEqChannels()
         loadPeqChannels()
@@ -146,53 +166,99 @@ class MainActivity : ComponentActivity() {
             }
         )
         setContent {
-            val dspColors = lightColorScheme(
-                primary = Color(0xFF19A9DF),
-                onPrimary = Color.White,
-                secondary = Color(0xFF168FBF),
-                background = Color.White,
-                surface = Color.White,
-                surfaceVariant = Color(0xFFF2F4F6),
-                onSurface = Color(0xFF20252A),
-                onSurfaceVariant = Color(0xFF777F86),
-                outline = Color(0xFF42484D)
+            var appLanguage by remember {
+                mutableStateOf(getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("language", "ms") ?: "ms")
+            }
+            var studioMode by remember {
+                mutableStateOf(
+                    if (getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("studio_mode", "PRO") == "EASY")
+                        StudioMode.EASY else StudioMode.PRO
+                )
+            }
+            // Unified high-contrast dark palette: app surfaces are dark, so all default
+            // Material text and controls must use light foreground colors.
+            val dspColors = darkColorScheme(
+                primary = Color(0xFF20B8E8),
+                onPrimary = Color(0xFF061820),
+                secondary = Color(0xFF65D6A3),
+                onSecondary = Color(0xFF071B14),
+                background = Color(0xFF101820),
+                onBackground = Color(0xFFF4F7FA),
+                surface = Color(0xFF202B36),
+                onSurface = Color(0xFFF4F7FA),
+                surfaceVariant = Color(0xFF293846),
+                onSurfaceVariant = Color(0xFFB8C5D0),
+                outline = Color(0xFF526575),
+                error = Color(0xFFFF7B72),
+                onError = Color(0xFF2A0806)
             )
-            MaterialTheme(colorScheme = dspColors) {
+            val dspShapes = Shapes(
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(20.dp)
+            )
+            CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
+            MaterialTheme(colorScheme = dspColors, shapes = dspShapes) {
                 var route by remember { mutableStateOf("HOME") }
+                var wizardCompleted by remember { mutableStateOf(setOf<Int>()) }
+                var returnToWizard by remember { mutableStateOf(false) }
                 BackHandler(enabled = route != "HOME") {
-                    route = if (route == "TOOLS") "HOME" else "TOOLS"
+                    if (returnToWizard) { route = "AUTO_WIZARD"; returnToWizard = false } else route = "HOME"
                 }
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF101820)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                        Row(
-                            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                if (route != "HOME") {
-                                    TextButton(onClick = { route = if (route == "TOOLS") "HOME" else "TOOLS" }) {
-                                        Text("‹ KEMBALI")
-                                    }
-                                }
-                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
-                            }
-                            Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
-                        }
-                        HorizontalDivider(color = Color(0xFFE0E3E6))
+                        StudioTopBar(
+                            title = when (route) {
+                                "HOME" -> "DSP SMART TUNING PRO"
+                                "TOOLS" -> "STUDIO MODULES"
+                                "RTA" -> "RTA ANALYZER"
+                                "AUTO_EQ" -> "AUTO EQ"
+                                "MASTER" -> "MASTER TUNING"
+                                "GAIN" -> "LEVEL & GAIN"
+                                "CROSSOVER" -> "CROSSOVER DESIGNER"
+                                "ALIGNMENT" -> "TIME ALIGNMENT"
+                                "PHASE" -> "PHASE / POLARITY"
+                                "CHANNEL_SETUP" -> "8-CHANNEL SETUP"
+                                "PROFILES" -> "PROFILE MANAGER"
+                                "MEASURE" -> "MEASUREMENT LAB"
+                                "DSP_CONNECT" -> "DSP CONNECTION"
+                                else -> "DSP SMART TUNING PRO"
+                            },
+                            mode = studioMode,
+                            onModeChange = { selected ->
+                                studioMode = selected
+                                getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
+                                    .putString("studio_mode", selected.name).apply()
+                            },
+                            language = if (appLanguage == "ms") "BM | EN" else "EN | BM",
+                            onLanguageToggle = {
+                                appLanguage = if (appLanguage == "ms") "en" else "ms"
+                                getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
+                                    .putString("language", appLanguage).apply()
+                            },
+                            onBack = if (route != "HOME") ({ if (returnToWizard) { route = "AUTO_WIZARD"; returnToWizard = false } else route = "HOME" }) else null
+                        )
                         when (route) {
-                            "HOME" -> HomeScreen(
-                                onAdvanced = { route = "TOOLS" },
+                            "HOME" -> StudioDashboard(
+                                mode = studioMode,
+                                selectedPreset = selectedDevicePreset,
+                                onPresetSelect = { slot -> selectedDevicePreset = slot },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                
+                                channelRoles = channelRoles.toList(),
+                                channelPositions = channelPositions.toList(),
+                                speakerDistances = speakerDistances.toList(),
+                                polarityStates = polarityStates.toList(),
+                                onNavigate = { selected -> route = selected }
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
                             }
+                            "AUTO_WIZARD" -> AutoTuningWizardScreen(completed = wizardCompleted, onCompletedChange = { wizardCompleted = it }, onNavigate = { selected -> returnToWizard = true; route = selected })
                             "RTA" -> RtaScreen()
                             "AUTO_EQ" -> AutoEqScreen()
                             "MASTER" -> MasterTuningScreen()
+                            "GAIN" -> GainControlScreen()
                             "CROSSOVER" -> CrossoverScreen()
                             "ALIGNMENT" -> TimeAlignmentScreen()
                             "PHASE" -> PolarityScreen()
@@ -204,6 +270,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -220,6 +287,7 @@ class MainActivity : ComponentActivity() {
     private fun ToolHubScreen(onSelect: (String) -> Unit) {
         val sections = listOf(
             "ANALISIS & AUTO TUNING" to listOf(
+                Triple("AUTO TUNING WIZARD", "Aliran berperingkat: ukur → analisis → cadangan → simpan", "AUTO_WIZARD"),
                 Triple("RTA • REAL TIME ANALYZER", "Spektrum mikrofon 64 band • bacaan relatif", "RTA"),
                 Triple("AUTO EQ • 31 BAND", "Cadangan EQ mengikut channel", "AUTO_EQ"),
                 Triple("MASTER AUTO TUNING", "Analisis gabungan semua tetapan", "MASTER")
@@ -242,15 +310,15 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("PUSAT KAWALAN TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text("Semua analisis dan penyediaan profil boleh dibuat tanpa DSP disambungkan. Penulisan tetapan perkakasan kekal dikunci sehingga protokol disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
             sections.forEach { (heading, entries) ->
-                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF19A9DF))
+                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF20B8E8))
                 entries.forEach { (title, description, route) ->
                     OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(title, style = MaterialTheme.typography.titleSmall)
-                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9BAAB7))
                         }
                     }
                 }
@@ -260,40 +328,74 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            Spacer(Modifier.height(12.dp))
-            (1..6).toList().chunked(3).forEach { slots ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    slots.forEach { slot ->
-                        OutlinedButton(onClick = { selectedDevicePreset = slot }, modifier = Modifier.weight(1f).height(48.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (selectedDevicePreset == slot) Color(0xFF19A9DF) else Color.White,
-                                contentColor = if (selectedDevicePreset == slot) Color.White else Color.Gray)) {
-                            Text(slot.toString(), style = MaterialTheme.typography.titleMedium)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text("PUSAT KAWALAN SISTEM AUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Pilih preset, sambung ke modul tuning dan urus konfigurasi sistem anda.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("DEVICE PRESET", style = MaterialTheme.typography.titleMedium)
+                        Text("SLOT ${selectedDevicePreset}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
+                    (1..6).toList().chunked(3).forEach { slots ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            slots.forEach { slot ->
+                                OutlinedButton(
+                                    onClick = { selectedDevicePreset = slot },
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (selectedDevicePreset == slot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = if (selectedDevicePreset == slot) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                ) { Text("PRESET $slot", style = MaterialTheme.typography.labelLarge) }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
+                            Text("SIMPAN")
+                        }
+                        OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
+                            Text("MUAT")
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Save", color = Color(0xFF19A9DF))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("MODUL TUNING", style = MaterialTheme.typography.titleMedium)
+                    Text("RTA • AUTO EQ • CROSSOVER • TIME ALIGNMENT", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("BUKA PUSAT TUNING", style = MaterialTheme.typography.titleSmall)
+                    }
                 }
-                OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Load", color = Color(0xFF19A9DF))
-                }
             }
-            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
-            Text("SAMBUNGAN PERANTI DSP", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            Text("Pilih sambungan perkakasan. Kawalan tulis hanya akan dibuka selepas protokol model disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text("BUKA MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
-            }
+            Text("Kawalan tulis ke DSP kekal dikunci sehingga protokol model disahkan.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -301,8 +403,8 @@ class MainActivity : ComponentActivity() {
     private fun HomeLevel(label: String, value: Float, onValue: (Float) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("$label:", color = Color.Gray)
-                Text("%+.0f dB".format((value - 0.5f) * 24f), color = Color.Gray)
+                Text("$label:", color = Color(0xFF9BAAB7))
+                Text("%+.0f dB".format((value - 0.5f) * 24f), color = Color(0xFF9BAAB7))
             }
             Slider(value = value, onValueChange = onValue)
         }
@@ -326,6 +428,99 @@ class MainActivity : ComponentActivity() {
             Text(masterTuningReport, style = MaterialTheme.typography.bodyMedium)
         }
         Text("Mikrofon telefon tidak terkalibrasi. Phase akustik memerlukan kaedah pengukuran khusus. Tiada tetapan dihantar ke Stellar DSP.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun GainControlScreen() {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("LEVEL & GAIN • 8 CHANNEL", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Laraskan trim rujukan setiap channel secara kecil dan seimbang. Ini nota tetapan setempat sahaja; tiada arahan dihantar ke DSP.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
+            channelGainDb.forEachIndexed { index, gain ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("CH${index + 1} • ${channelRoles[index]}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                            Text("${if (gain >= 0f) "+" else ""}${"%.1f".format(gain)} dB", color = Color(0xFF20B8E8))
+                        }
+                        Slider(value = gain, onValueChange = { value ->
+                            val safe = (kotlin.math.round(value * 10f) / 10f).coerceIn(-12f, 12f)
+                            channelGainDb[index] = safe
+                            getSharedPreferences("dsp_channel_gain_advisory", MODE_PRIVATE).edit().putFloat("ch_${index + 1}", safe).apply()
+                        }, valueRange = -12f..12f, steps = 239)
+                    }
+                }
+            }
+            OutlinedButton(onClick = {
+                for (i in 0..7) channelGainDb[i] = 0f
+                getSharedPreferences("dsp_channel_gain_advisory", MODE_PRIVATE).edit().clear().apply()
+            }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA TRIM") }
+            Text("Gunakan ukuran aras dan headroom sebenar. Elakkan clipping; nilai ini bukan pengganti gain staging pada perkakasan.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB86B))
+        }
+    }
+
+    @Composable
+    private fun AutoTuningWizardScreen(completed: Set<Int>, onCompletedChange: (Set<Int>) -> Unit, onNavigate: (String) -> Unit) {
+        val stages = listOf(
+            Triple("01 • SAMBUNGAN DSP", "Pilih sasaran DSP dan semak status protokol. Jika belum disahkan, gunakan mod analisis tanpa penghantaran tetapan.", "DSP_CONNECT"),
+            Triple("02 • SPEAKER & CHANNEL SETUP", "Tetapkan peranan, lokasi dan pemetaan setiap output CH1–CH8.", "CHANNEL_SETUP"),
+            Triple("03 • CROSSOVER", "Tetapkan HPF, LPF dan slope mengikut spesifikasi tweeter, midrange, midbass dan subwoofer.", "CROSSOVER"),
+            Triple("04 • POLARITY CHECK", "Semak polariti setiap channel dan rekod keputusan. Fasa akustik memerlukan alat ukuran khusus.", "PHASE"),
+            Triple("05 • TIME ALIGNMENT", "Masukkan jarak sebenar setiap speaker ke posisi pendengar dan suhu persekitaran.", "ALIGNMENT"),
+            Triple("06 • RTA MEASUREMENT", "Letakkan mikrofon pada posisi pendengar, jalankan RTA dan tunggu bacaan stabil.", "RTA"),
+            Triple("07 • AUTO EQ 31-BAND", "Jana cadangan EQ mengikut channel daripada bacaan RTA. Semak setiap band secara konservatif.", "AUTO_EQ"),
+            Triple("08 • LEVEL & GAIN", "Semak trim aras setiap channel. Nilai disimpan sebagai rujukan tempatan sahaja.", "GAIN"),
+            Triple("09 • FINAL TUNING REPORT", "Jalankan analisis akhir untuk menyemak EQ, crossover, delay, channel dan polarity.", "MASTER"),
+            Triple("10 • SIMPAN PROFIL", "Simpan profil akhir pada telefon dan eksport salinan jika diperlukan.", "PROFILES")
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("AUTO TUNING • PANDUAN MULA HINGGA SIAP", style = MaterialTheme.typography.titleLarge)
+            Text("Ikut nombor 01 hingga 09 mengikut turutan. Jangan lompat ke Master Analysis sebelum semua tetapan asas disemak. Selepas setiap modul, kembali ke sini dan tandakan SELESAI.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress = { completed.size / stages.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+            Text("${completed.size} / ${stages.size} langkah selesai",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            stages.forEachIndexed { index, stage ->
+                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                    color = if (index == completed.size && index !in completed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                        if (index == completed.size && index !in completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stage.first, style = MaterialTheme.typography.titleSmall,
+                                color = if (index == completed.size && index !in completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text(if (index in completed) "SELESAI" else if (index == completed.size) "LANGKAH SETERUSNYA" else "MENUNGGU",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (index in completed) Color(0xFF65D6A3) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(stage.second, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onNavigate(stage.third) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (index == completed.size) "MULA LANGKAH INI" else "BUKA MODUL")
+                            }
+                            OutlinedButton(onClick = {
+                                onCompletedChange(if (index in completed) completed - index else completed + index)
+                            }) {
+                                Icon(if (index in completed) Icons.Filled.CheckCircle else Icons.Filled.Done, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (index in completed) "BATAL" else "SELESAI")
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            Text("SELEPAS LANGKAH 10", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Profil akhir disimpan sebagai tetapan cadangan. Uji bunyi dan buat pelarasan kecil secara manual. Penulisan tetapan ke DSP Stellar atau Nakamichi hanya akan dibuka selepas protokol, readback dan ujian hardware bagi model berkenaan disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nota: bacaan mikrofon telefon ialah bacaan relatif, bukan SPL terkalibrasi. Auto phase memerlukan pengukuran khusus. Wizard ini belum menghantar tetapan ke hardware.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
     }
 
     @Composable
@@ -498,7 +693,7 @@ class MainActivity : ComponentActivity() {
         if (eqEditorMode == "31-Band Graphic EQ") {
         Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Flat", "Warm", "Bright").forEach { target ->
+            listOf("Flat", "Warm", "Bright", "Rock", "Pop", "Jazz", "Classical", "Acoustic", "Vocal", "Electronic").forEach { target ->
                 FilterChip(selected = autoEqTarget == target, onClick = { autoEqTarget = target },
                     label = { Text(target) })
             }
@@ -509,15 +704,7 @@ class MainActivity : ComponentActivity() {
             if (spectrum.any { it > 0f }) {
                 autoEqPrevious = autoEqByChannel[selectedChannel] ?: emptyList()
                 pushEqHistory()
-                val initialSuggestion = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
-                autoEq = AcousticCalibrationEngine.suggestGraphicEq(
-                    measuredDb = initialSuggestion.map { -it },
-                    targetDb = List(AcousticCalibrationEngine.EQ_BAND_COUNT) { 0f },
-                    sensitivity = 1f,
-                    maxCutDb = 3f,
-                    maxBoostDb = 3f,
-                    smoothingRadius = 1
-                ).gainsDb
+                autoEq = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
                 autoEqReady = true
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
                 getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
@@ -620,59 +807,200 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun TimeAlignmentScreen() {
-        Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
-        Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(
-            value = alignmentTemperatureText,
-            onValueChange = { value -> if (value.length <= 5 && value.all { it.isDigit() || it == '.' || it == '-' }) alignmentTemperatureText = value },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Suhu persekitaran (°C)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-        )
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(330.dp)) {
-            items((0 until 8).toList()) { index ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CH${index + 1}", modifier = Modifier.width(48.dp))
+        val index = alignmentSelectedChannel - 1
+        val selectedDistanceCm = speakerDistances[index].toFloatOrNull()?.coerceIn(0f, 500f) ?: 0f
+        val displayDistance = when (alignmentUnit) {
+            "INCH" -> selectedDistanceCm / 2.54f
+            "MS" -> selectedDistanceCm / 34.3f
+            else -> selectedDistanceCm
+        }
+        val displayMax = when (alignmentUnit) { "INCH" -> 196.85f; "MS" -> 14.58f; else -> 500f }
+        val displayUnit = when (alignmentUnit) { "MS" -> "ms (jarak setara)"; "INCH" -> "inch"; else -> "cm" }
+        val channelTitle = channelRoles[index].takeIf { it != "Tidak ditetapkan" } ?: listOf(
+            "Tweeter", "Tweeter", "Midrange", "Midrange", "Midbass", "Midbass", "Subwoofer", "Subwoofer"
+        )[index]
+        val channelPosition = channelPositions[index].takeIf { it != "Belum ditetapkan" } ?: listOf(
+            "Depan kiri", "Depan kanan", "Depan kiri", "Depan kanan",
+            "Depan kiri", "Depan kanan", "Subwoofer / Boot", "Subwoofer / Boot"
+        )[index]
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("TIME ALIGNMENT PRO", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text("3-WAY ACTIVE • 8 CHANNEL • MANUAL MAPPING", color = Color(0xFF20B8E8), style = MaterialTheme.typography.labelLarge)
+            Text("Pilih channel pada peta kabin. Masukkan jarak sebenar dari setiap speaker ke kedudukan pendengar.", color = Color(0xFFB8C5D0))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("UNIT PENGUKURAN", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("MS", "CM", "INCH").forEach { unit ->
+                            FilterChip(selected = alignmentUnit == unit, onClick = { alignmentUnit = unit },
+                                label = { Text(unit) })
+                        }
+                    }
+                    Text("MS memaparkan jarak setara berdasarkan kelajuan bunyi. Pengiraan dalaman menggunakan jarak cm dan pelarasan suhu.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = alignmentTemperatureText, onValueChange = { raw -> if (raw.length <= 6 && raw.all { it.isDigit() || it == '.' || it == '-' }) { alignmentTemperatureText = raw; alignmentResults = emptyList() } }, modifier = Modifier.fillMaxWidth(), label = { Text("Suhu persekitaran (°C)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }
+            }
+            CarTopView(selectedChannel = alignmentSelectedChannel,
+                onSelect = { alignmentSelectedChannel = it },
+                labels = (1..8).map { "CH$it" },
+                distanceLabels = (1..8).map { channel ->
+                    val cm = speakerDistances[channel - 1].toFloatOrNull()?.coerceIn(0f, 500f) ?: 0f
+                    val value = when (alignmentUnit) { "INCH" -> cm / 2.54f; "MS" -> cm / 34.3f; else -> cm }
+                    "%.1f".format(value)
+                },
+                unitLabel = when (alignmentUnit) { "MS" -> "MS"; "INCH" -> "IN"; else -> "CM" },
+                speakerPositions = speakerMapPositions.toList(),
+                onSpeakerPositionChange = { channel, point ->
+                    if (channel in 0..7) {
+                        speakerMapPositions[channel] = point
+                        saveCabinMapPositions()
+                    }
+                },
+                driverPosition = driverMapPosition,
+                onDriverPositionChange = { point ->
+                    driverMapPosition = point
+                    saveCabinMapPositions()
+                },
+                dragDriver = dragDriverMarker,
+                onDragDriverChange = { dragDriverMarker = it })
+            SoundstageDragControl(
+                focus = soundstageFocusPosition,
+                onFocusChange = { soundstageFocusPosition = it },
+                onReset = {
+                    soundstageFocusPosition = Offset(0.50f, 0.50f)
+                }
+            )
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("KALIBRASI SKALA PETA", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
-                        value = speakerDistances[index],
-                        onValueChange = { value ->
-                            if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) speakerDistances[index] = value
-                        },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Jarak (cm)") },
+                        value = soundstageMapScaleCm,
+                        onValueChange = { raw -> if (raw.length <= 10 && raw.all { it.isDigit() || it == '.' }) soundstageMapScaleCm = raw },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("cm bagi 1.0 unit koordinat peta") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
-                }
-                Spacer(Modifier.height(5.dp))
-            }
-        }
-        Button(onClick = {
-            val values = speakerDistances.map { it.toFloatOrNull() ?: 0f }
-            val temperature = alignmentTemperatureText.toFloatOrNull() ?: 20f
-            alignmentResults = runCatching {
-                AcousticCalibrationEngine.calculateRelativeDelaysMs(values, temperature)
-            }.getOrElse { error ->
-                alignmentResults = emptyList()
-                alignmentTemperatureText = "20"
-                emptyList()
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
-        if (alignmentResults.isNotEmpty()) {
-            Text("CADANGAN DELAY (ms)", style = MaterialTheme.typography.titleMedium)
-            alignmentResults.forEachIndexed { index, delay ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("CH${index + 1}")
-                    Text("%.2f ms".format(delay), color = Color(0xFF65D6A3))
+                    Text("Isi hanya selepas ukuran fizikal lebar/panjang kawasan peta dibuat. Jangan masukkan anggaran.", color = Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
+            val soundstageCalculation = SoundstageAlignmentEngine.calculate(
+                speakerPositions = speakerMapPositions.toList(),
+                focusPosition = soundstageFocusPosition,
+                mapCentimetresPerUnit = soundstageMapScaleCm.toFloatOrNull() ?: 0f
+            )
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("KIRAAN SOUNDSTAGE • 8 CHANNEL", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(soundstageCalculation.message, color = if (soundstageCalculation.calibrated) Color(0xFF65D6A3) else Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
+                    if (soundstageCalculation.calibrated) {
+                        soundstageCalculation.delaysMs.forEachIndexed { channel, delay ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("CH${channel + 1} • %.1f cm".format(soundstageCalculation.distancesCm[channel]), color = Color(0xFFB8C5D0))
+                                Text("%.3f ms".format(delay), color = Color(0xFF65D6A3))
+                            }
+                        }
+                    } else {
+                        Text("Lengkapkan ukuran dan kalibrasi skala sebelum delay boleh dikira.", color = Color(0xFFB8C5D0))
+                    }
+                    Text("PENGHANTARAN DSP: DIKUNCI — protokol Stellar/Nakamichi belum disahkan.", color = Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF293846))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CH$alignmentSelectedChannel • $channelTitle", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(channelPosition, color = Color(0xFF20B8E8), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = if (speakerDistances[index].isBlank()) "" else "%.2f".format(displayDistance),
+                        onValueChange = { raw ->
+                            if (raw.length <= 9 && raw.all { it.isDigit() || it == '.' }) {
+                                val entered = raw.toFloatOrNull()
+                                if (entered != null) {
+                                    val cm = when (alignmentUnit) { "INCH" -> entered * 2.54f; "MS" -> entered * 34.3f; else -> entered }
+                                    speakerDistances[index] = cm.coerceIn(0f, 500f).toString()
+                                    alignmentResults = emptyList()
+                                    if (alignmentLinkPairs) {
+                                        val paired = if (index % 2 == 0) index + 1 else index - 1
+                                        if (paired in 0..7) speakerDistances[paired] = speakerDistances[index]
+                                    }
+                                } else if (raw.isEmpty()) {
+                                    speakerDistances[index] = "0"
+                                    alignmentResults = emptyList()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Jarak ke pendengar ($displayUnit)") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF65D6A3), unfocusedLabelColor = Color(0xFFB8C5D0),
+                            focusedBorderColor = Color(0xFF20B8E8), unfocusedBorderColor = Color(0xFF9BAAB7),
+                            cursorColor = Color(0xFF65D6A3)))
+                    Slider(value = displayDistance.coerceIn(0f, displayMax),
+                        onValueChange = { value ->
+                            val cm = when (alignmentUnit) { "INCH" -> value * 2.54f; "MS" -> value * 34.3f; else -> value }
+                            speakerDistances[index] = cm.toString()
+                            alignmentResults = emptyList()
+                            if (alignmentLinkPairs) {
+                                val paired = if (index % 2 == 0) index + 1 else index - 1
+                                if (paired in 0..7) speakerDistances[paired] = cm.toString()
+                            }
+                        }, valueRange = 0f..displayMax)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("0", color = Color(0xFFB8C5D0))
+                        Text("%.2f %s".format(displayDistance, displayUnit), color = Color(0xFF65D6A3))
+                        Text("%.0f".format(displayMax), color = Color(0xFFB8C5D0))
+                    }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = alignmentLinkPairs, onCheckedChange = { alignmentLinkPairs = it })
+                        Text("LINK PASANGAN L/R", color = Color.White)
+                    }
+                    Text("Pemetaan speaker boleh diubah melalui 8-Channel System Setup. Nilai jarak disimpan berasingan bagi setiap channel.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { if (alignmentSelectedChannel > 1) alignmentSelectedChannel-- }, modifier = Modifier.weight(1f)) { Text("SEBELUM") }
+                        OutlinedButton(onClick = { if (alignmentSelectedChannel < 8) alignmentSelectedChannel++ }, modifier = Modifier.weight(1f)) { Text("SETERUSNYA") }
+                    }
+                }
+            }
+            Text("RINGKASAN DELAY • 8 CHANNEL", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            (0 until 8).chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { ch ->
+                        Card(Modifier.weight(1f).clickable { alignmentSelectedChannel = ch + 1 },
+                            colors = CardDefaults.cardColors(containerColor = if (alignmentSelectedChannel == ch + 1) Color(0xFF16495C) else Color(0xFF293846))) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("CH${ch + 1}", color = Color(0xFF20B8E8), style = MaterialTheme.typography.labelLarge)
+                                Text(channelRoles[ch].takeIf { it != "Tidak ditetapkan" } ?: listOf("Tweeter","Tweeter","Midrange","Midrange","Midbass","Midbass","Subwoofer","Subwoofer")[ch],
+                                    color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Text("${speakerDistances[ch]} cm", color = Color(0xFF65D6A3), style = MaterialTheme.typography.titleSmall)
+                                Text(if (alignmentResults.size == 8) "%.3f ms".format(alignmentResults[ch]) else "Belum dikira",
+                                    color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+            Button(onClick = {
+                alignmentResults = TimeAlignmentEngine.calculate(speakerDistances.map { it.toFloatOrNull() ?: 0f }, alignmentTemperatureText.toFloatOrNull() ?: 20f)
+            }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY 8 CHANNEL") }
+            if (alignmentResults.size == 8) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HASIL KIRAAN DELAY (ms)", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        alignmentResults.forEachIndexed { ch, delay ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("CH${ch + 1}", color = Color(0xFFB8C5D0))
+                                Text("%.3f ms".format(delay), color = Color(0xFF65D6A3))
+                            }
+                        }
+                        OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("PADAM HASIL KIRAAN") }
+                    }
+                }
+            }
+            Text("Kiraan teori menggunakan kelajuan bunyi 343 m/s dan jarak relatif kepada speaker paling jauh. Sahkan melalui pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
         }
-        Text("Kiraan mengambil kira suhu untuk anggaran kelajuan bunyi. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
-
 
     @Composable
     private fun CrossoverScreen() {
@@ -825,51 +1153,106 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ChannelSetupScreen() {
-        Text("8-CHANNEL SYSTEM SETUP", style = MaterialTheme.typography.titleLarge)
-        Text("Tetapkan fungsi dan lokasi speaker bagi setiap output DSP.", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(390.dp)) {
-            items((0 until 8).toList()) { index ->
-                Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = channelRoles[index],
-                    onValueChange = { value -> if (value.length <= 28) channelRoles[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Jenis speaker / fungsi") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = channelPositions[index],
-                    onValueChange = { value -> if (value.length <= 36) channelPositions[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Lokasi speaker") },
-                    singleLine = true
-                )
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("8-CHANNEL SYSTEM SETUP", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text("Pilih kedudukan speaker pada gambaran kabin kereta. Tetapkan fungsi dan lokasinya.", color = Color(0xFFB8C5D0))
+            CarTopView(selectedChannel = channelSetupSelected,
+                onSelect = { channelSetupSelected = it },
+                labels = (1..8).map { "CH$it" },
+                distanceLabels = List(8) { "0.0" },
+                unitLabel = "CM",
+                speakerPositions = speakerMapPositions.toList(),
+                onSpeakerPositionChange = { channel, point ->
+                    if (channel in 0..7) {
+                        speakerMapPositions[channel] = point
+                        saveCabinMapPositions()
+                    }
+                },
+                driverPosition = driverMapPosition,
+                onDriverPositionChange = { point ->
+                    driverMapPosition = point
+                    saveCabinMapPositions()
+                },
+                dragDriver = dragDriverMarker,
+                onDragDriverChange = { dragDriverMarker = it })
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF293846))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val index = channelSetupSelected - 1
+                    Text("SALURAN DIPILIH • CH$channelSetupSelected", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(value = channelRoles[index], onValueChange = { if (it.length <= 28) channelRoles[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Jenis speaker / fungsi") }, singleLine = true)
+                    Text("PILIH FUNGSI", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelLarge)
+                    listOf("Tweeter", "Midrange", "Midbass", "Subwoofer", "Full Range").chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { role -> FilterChip(selected = channelRoles[index].equals(role, true), onClick = { channelRoles[index] = role }, label = { Text(role) }) } }
+                    }
+                    OutlinedTextField(value = channelPositions[index], onValueChange = { if (it.length <= 36) channelPositions[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Lokasi speaker") }, singleLine = true)
+                    Text("PILIH LOKASI", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelLarge)
+                    listOf("Depan kiri", "Depan kanan", "Belakang kiri", "Belakang kanan", "Tengah / Dashboard", "Subwoofer / Boot").chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { location -> FilterChip(selected = channelPositions[index].equals(location, true), onClick = { channelPositions[index] = location }, label = { Text(location) }) } }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        OutlinedButton(onClick = { if (channelSetupSelected > 1) channelSetupSelected-- }) { Text("SEBELUM") }
+                        OutlinedButton(onClick = { if (channelSetupSelected < 8) channelSetupSelected++ }) { Text("SETERUSNYA") }
+                    }
+                }
             }
-        }
-        Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
-            Text("SIMPAN KONFIGURASI 8 CHANNEL")
-        }
-        if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
-        OutlinedButton(onClick = {
-            for (i in 0 until 8) {
-                channelRoles[i] = "Tidak ditetapkan"
-                channelPositions[i] = "Belum ditetapkan"
+            Text("RINGKASAN PEMETAAN", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            (0 until 8).forEach { index ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (channelSetupSelected == index + 1) Color(0xFF16495C) else Color(0xFF293846))) {
+                    Row(Modifier.fillMaxWidth().clickable { channelSetupSelected = index + 1 }.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("CH${index + 1} • ${channelRoles[index]}", color = Color.White)
+                            Text(channelPositions[index], color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("EDIT", color = Color(0xFF65D6A3))
+                    }
+                }
             }
-            channelSetupSaved = false
-        }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
-        Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.",
-            style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN KONFIGURASI 8 CHANNEL") }
+            if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
+            OutlinedButton(onClick = {
+                for (i in 0 until 8) { channelRoles[i] = "Tidak ditetapkan"; channelPositions[i] = "Belum ditetapkan" }
+                channelSetupSaved = false
+            }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
+            Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
+        }
     }
 
     private fun loadChannelSetup() {
         val prefs = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE)
+        val defaultRoles = listOf("Tweeter", "Tweeter", "Midrange", "Midrange", "Midbass", "Midbass", "Subwoofer", "Subwoofer")
+        val defaultPositions = listOf("Depan kiri", "Depan kanan", "Depan kiri", "Depan kanan",
+            "Depan kiri", "Depan kanan", "Subwoofer / Boot", "Subwoofer / Boot")
         for (i in 0 until 8) {
-            channelRoles[i] = prefs.getString("role_$i", "Tidak ditetapkan") ?: "Tidak ditetapkan"
-            channelPositions[i] = prefs.getString("position_$i", "Belum ditetapkan") ?: "Belum ditetapkan"
+            channelRoles[i] = prefs.getString("role_$i", defaultRoles[i]) ?: defaultRoles[i]
+            channelPositions[i] = prefs.getString("position_$i", defaultPositions[i]) ?: defaultPositions[i]
         }
+        val mapJson = prefs.getString("speaker_map_positions", null)
+        if (mapJson != null) try {
+            val array = JSONArray(mapJson)
+            if (array.length() == 8) for (i in 0 until 8) {
+                val item = array.optJSONObject(i) ?: continue
+                speakerMapPositions[i] = Offset(item.optDouble("x", 0.5).toFloat().coerceIn(0.04f,0.96f),
+                    item.optDouble("y", 0.5).toFloat().coerceIn(0.03f,0.97f))
+            }
+        } catch (_: Exception) { }
+        val driverJson = prefs.getString("driver_map_position", null)
+        if (driverJson != null) try {
+            val item = JSONObject(driverJson)
+            driverMapPosition = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                item.optDouble("y",0.52).toFloat().coerceIn(0.03f,0.97f))
+        } catch (_: Exception) { }
+    }
+
+    private fun saveCabinMapPositions() {
+        val editor = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE).edit()
+        editor.putString("speaker_map_positions", JSONArray().apply {
+            speakerMapPositions.forEach { point ->
+                put(JSONObject().put("x",point.x.toDouble()).put("y",point.y.toDouble()))
+            }
+        }.toString())
+        editor.putString("driver_map_position", JSONObject().put("x",driverMapPosition.x.toDouble())
+            .put("y",driverMapPosition.y.toDouble()).toString())
+        editor.apply()
     }
 
     private fun saveChannelSetup() {
@@ -883,6 +1266,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun profilePrefs() = getSharedPreferences("dsp_tuning_profiles", MODE_PRIVATE)
+
+    private fun loadChannelGains() {
+        val prefs = getSharedPreferences("dsp_channel_gain_advisory", MODE_PRIVATE)
+        for (index in 0..7) channelGainDb[index] = prefs.getFloat("ch_${index + 1}", 0f).coerceIn(-12f, 12f)
+    }
 
     private fun currentProfileJson(): JSONObject {
         val json = JSONObject()
@@ -905,6 +1293,8 @@ class MainActivity : ComponentActivity() {
         }
         json.put("peqByChannel", peqChannels)
         json.put("distances", JSONArray(speakerDistances))
+        json.put("channelGainDb", JSONArray(channelGainDb))
+        json.put("alignmentTemperatureC", alignmentTemperatureText)
         json.put("crossoverProfile", crossoverProfile)
         json.put("hpf", hpfText)
         json.put("lpf", lpfText)
@@ -914,6 +1304,13 @@ class MainActivity : ComponentActivity() {
         json.put("polarityNotes", polarityNotes)
         json.put("roles", JSONArray(channelRoles))
         json.put("positions", JSONArray(channelPositions))
+        json.put("speakerMapPositions", JSONArray().apply {
+            speakerMapPositions.forEach { point ->
+                put(JSONObject().put("x",point.x.toDouble()).put("y",point.y.toDouble()))
+            }
+        })
+        json.put("driverMapPosition", JSONObject().put("x",driverMapPosition.x.toDouble())
+            .put("y",driverMapPosition.y.toDouble()))
         // Three-way crossover values are stored independently from the single-channel crossover.
         json.put("threeWaySubLpf", threeWaySubLpf)
         json.put("threeWayMidbassHpf", threeWayMidbassHpf)
@@ -1018,6 +1415,8 @@ class MainActivity : ComponentActivity() {
                 peqQ = selectedPeq?.third ?: 1f
             }
             json.optJSONArray("distances")?.let { a -> if (a.length() == 8) for (i in 0 until 8) speakerDistances[i] = a.optString(i, "0") }
+            json.optJSONArray("channelGainDb")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelGainDb[i] = a.optDouble(i, 0.0).toFloat().coerceIn(-12f, 12f) }
+            alignmentTemperatureText = json.optString("alignmentTemperatureC", "20").take(6)
             crossoverProfile = json.optString("crossoverProfile", "Midbass")
             hpfText = json.optString("hpf", "80")
             lpfText = json.optString("lpf", "250")
@@ -1027,6 +1426,18 @@ class MainActivity : ComponentActivity() {
             polarityNotes = json.optString("polarityNotes", "")
             json.optJSONArray("roles")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelRoles[i] = a.optString(i, "Tidak ditetapkan") }
             json.optJSONArray("positions")?.let { a -> if (a.length() == 8) for (i in 0 until 8) channelPositions[i] = a.optString(i, "Belum ditetapkan") }
+            json.optJSONArray("speakerMapPositions")?.let { a ->
+                if (a.length() == 8) for (i in 0 until 8) {
+                    val item = a.optJSONObject(i) ?: continue
+                    speakerMapPositions[i] = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                        item.optDouble("y",0.5).toFloat().coerceIn(0.03f,0.97f))
+                }
+            }
+            json.optJSONObject("driverMapPosition")?.let { item ->
+                driverMapPosition = Offset(item.optDouble("x",0.5).toFloat().coerceIn(0.04f,0.96f),
+                    item.optDouble("y",0.52).toFloat().coerceIn(0.03f,0.97f))
+            }
+            saveCabinMapPositions()
             // Older profiles remain valid; missing three-way fields keep the app defaults.
             fun restoreFrequency(key: String, fallback: String): String {
                 val value = json.optString(key, fallback).toIntOrNull() ?: return fallback
@@ -1423,7 +1834,7 @@ class MainActivity : ComponentActivity() {
             Text("PUSAT INTEGRASI DSP", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text(
                 "Pilih model sasaran untuk melihat bukti dan halangan protokol. Pengesanan Bluetooth bukan bukti protokol telah disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
@@ -1441,29 +1852,29 @@ class MainActivity : ComponentActivity() {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
-                color = Color(0xFF343940),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF59616A))
+                color = Color(0xFF293846),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526575))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(targetName, style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("STATUS PROTOKOL", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                        Text("STATUS PROTOKOL", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelMedium)
                         Text("BELUM DISAHKAN", color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge)
                     }
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                     ReadinessRow("Pengesanan", readiness.discoveryAvailable, if (readiness.discoveryAvailable) "Asas discovery tersedia" else "Belum tersedia / belum diuji")
                     ReadinessRow("Protokol", readiness.protocolVerified, "Pemetaan komunikasi disahkan")
                     ReadinessRow("Bacaan tetapan", readiness.readPathVerified, "Read path disahkan")
                     ReadinessRow("Keserasian model", readiness.modelCompatibilityVerified, "Model dan firmware disahkan")
                     ReadinessRow("Penulisan tetapan", readiness.writePathVerified, "Write path disahkan")
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                     Text(
                         "BACA: ${if (readiness.canReadSettings) "DIBENARKAN" else "DIKUNCI"}     TULIS: ${if (readiness.canWriteSettings) "DIBENARKAN" else "DIKUNCI"}",
                         color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge
                     )
                     Text(
                         "Kunci keselamatan dikekalkan sehingga bukti protokol, model dan ujian perkakasan lengkap.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
                     )
                 }
             }
@@ -1474,12 +1885,12 @@ class MainActivity : ComponentActivity() {
                 }
                 if (showNakamichiEvidence) {
                     Text("BLE GATT • SERVICE AE00", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                    Text("Characteristic AE01 dan AE02 dikenal pasti daripada APK rujukan. Peranan TX/RX belum disahkan; UUID sahaja tidak membuktikan protokol.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    Text("Characteristic AE01 dan AE02 dikenal pasti daripada APK rujukan. Peranan TX/RX belum disahkan; UUID sahaja tidak membuktikan protokol.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     Text("TX/RX mapping: BELUM DISAHKAN", color = Color(0xFFFFB86B))
                     Text("Format paket: BELUM DISAHKAN", color = Color(0xFFFFB86B))
                     Text("Write: DINYAHKAN", color = Color(0xFFFFB86B))
                     NakamichiProtocolResearch.unresolvedItems.forEach {
-                        Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     }
                 }
             } else {
@@ -1489,35 +1900,35 @@ class MainActivity : ComponentActivity() {
                 if (showStellarEvidence) {
                     Text("UUID DIPERHATIKAN", style = MaterialTheme.typography.labelLarge, color = Color.White)
                     StellarProtocolResearch.observedUuids.forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     }
                     evidence.forEach { item ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Text(item.feature, style = MaterialTheme.typography.labelLarge, color = Color.White)
-                            Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                            Text(item.verification, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
+                            Text(item.verification, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                         }
-                        HorizontalDivider(color = Color(0xFF59616A))
+                        HorizontalDivider(color = Color(0xFF526575))
                     }
-                    blockers.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray) }
+                    blockers.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)) }
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF59616A))
+            HorizontalDivider(color = Color(0xFF526575))
             Text("PENGESANAN PERANTI", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(
                 if (selectedTarget == DspTarget.NAKAMICHI_NDSK4085AU)
                     "Imbas BLE untuk mencari peranti. Sambungan hanya discovery; tiada arahan konfigurasi dihantar."
                 else
                     "Imbasan BLE ialah inventori peranti sahaja dan tidak mengesahkan sambungan protokol Stellar.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { requestBlePermissionsAndScan() }) { Text("IMBAS BLE") }
                 OutlinedButton(onClick = { ble.stopScan() }) { Text("HENTI") }
             }
             if (devices.isEmpty()) {
-                Text("Belum ada peranti ditemui.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Belum ada peranti ditemui.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
             } else {
                 devices.forEach { device ->
                     OutlinedButton(onClick = { ble.connect(device.second) }, modifier = Modifier.fillMaxWidth()) {
@@ -1530,23 +1941,23 @@ class MainActivity : ComponentActivity() {
                 Text(if (showCommandCatalog) "TUTUP KATALOG ARAHAN RUJUKAN" else "BUKA KATALOG ARAHAN RUJUKAN • ${ReferenceProtocolCatalog.commandCount}")
             }
             if (showCommandCatalog) {
-                Text("Katalog ini ialah bahan kajian sahaja. Ia bukan protokol disahkan dan tiada arahan dihantar.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Katalog ini ialah bahan kajian sahaja. Ia bukan protokol disahkan dan tiada arahan dihantar.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                 ReferenceProtocolCatalog.groups.forEach { group ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         Text(group.name, style = MaterialTheme.typography.labelLarge, color = Color.White)
                         group.commands.forEach { command ->
-                            Text("• $command", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            Text("• $command", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                         }
-                        Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA3AB))
+                        Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BAAB7))
                     }
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                 }
             }
             Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                 logs.forEach { line ->
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
+                    HorizontalDivider(color = Color(0xFF526575))
                 }
             }
             Text(
@@ -1561,7 +1972,7 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                Text(detail, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text(detail, color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
             }
             Text(
                 if (verified) "SAH" else "BELUM",
@@ -1651,12 +2062,12 @@ private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier, peakVal
         val barWidth = (size.width - gap * (count - 1)) / count
         for (line in 1..4) {
             val y = size.height * line / 5f
-            drawLine(Color.DarkGray, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            drawLine(Color(0xFF526575), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
         }
         values.forEachIndexed { index, value ->
             val height = value.coerceIn(0f, 1f) * size.height * 0.94f
             val left = index * (barWidth + gap)
-            drawRect(Color(0xFF42D6A4), Offset(left, size.height - height),
+            drawRect(Color(0xFF65D6A3), Offset(left, size.height - height),
                 androidx.compose.ui.geometry.Size(barWidth, height))
             if (peakValues != null && index < peakValues.size) {
                 val peakY = size.height - peakValues[index].coerceIn(0f, 1f) * size.height * 0.94f
