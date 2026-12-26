@@ -1033,7 +1033,23 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("8-CHANNEL SYSTEM SETUP", color = Color.White, style = MaterialTheme.typography.titleLarge)
             Text("Pilih kedudukan speaker pada gambaran kabin kereta. Tetapkan fungsi dan lokasinya.", color = Color.LightGray)
-            CarTopView(selectedChannel = channelSetupSelected, onSelect = { channelSetupSelected = it }, labels = (1..8).map { "CH$it" })
+            CarTopView(selectedChannel = channelSetupSelected,
+                onSelect = { channelSetupSelected = it },
+                labels = (1..8).map { "CH$it" },
+                speakerPositions = speakerMapPositions.toList(),
+                onSpeakerPositionChange = { channel, point ->
+                    if (channel in 0..7) {
+                        speakerMapPositions[channel] = point
+                        saveCabinMapPositions()
+                    }
+                },
+                driverPosition = driverMapPosition,
+                onDriverPositionChange = { point ->
+                    driverMapPosition = point
+                    saveCabinMapPositions()
+                },
+                dragDriver = dragDriverMarker,
+                onDragDriverChange = { dragDriverMarker = it })
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val index = channelSetupSelected - 1
