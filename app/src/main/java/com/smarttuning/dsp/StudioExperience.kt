@@ -102,14 +102,14 @@ fun StudioDashboard(
 ) {
     val modules = if (mode == StudioMode.EASY) {
         listOf(
-            Triple("AUTO TUNING", "Panduan tuning langkah demi langkah", "MASTER"),
+            Triple("AUTO TUNING", "Wizard ukur, analisis dan cadangan pintar", "AUTO_TUNING"),
             Triple("RTA ANALYZER", "Lihat spektrum audio secara langsung", "RTA"),
             Triple("MASTER TUNING", "Semak keseimbangan sistem", "MASTER"),
             Triple("DSP CONNECTION", "Sambungan dan status peranti", "DSP_CONNECT")
         )
     } else {
         listOf(
-            Triple("AUTO TUNING", "Wizard ukur, analisis dan cadangan", "MASTER"),
+            Triple("AUTO TUNING", "Wizard ukur, analisis dan cadangan", "AUTO_TUNING"),
             Triple("RTA ANALYZER", "Spektrum 64 band dan peak hold", "RTA"),
             Triple("AUTO EQ", "Pelarasan EQ 31 band mengikut channel", "AUTO_EQ"),
             Triple("MASTER TUNING", "Analisis gabungan konfigurasi", "MASTER"),
