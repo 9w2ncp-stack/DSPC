@@ -94,7 +94,11 @@ fun StudioDashboard(
     selectedPreset: Int,
     onPresetSelect: (Int) -> Unit,
     onPresetSave: (Int) -> Unit,
-    onPresetLoad: (Int) -> Unit
+    onPresetLoad: (Int) -> Unit,
+    channelRoles: List<String>,
+    channelPositions: List<String>,
+    speakerDistances: List<String>,
+    polarityStates: List<String>
 ) {
     val modules = if (mode == StudioMode.EASY) {
         listOf(
@@ -134,7 +138,7 @@ fun StudioDashboard(
             }
         }
 
-        StudioSpeakerStage()
+        StudioSpeakerStage(channelRoles, channelPositions, speakerDistances, polarityStates)
 
         Card(
             colors = CardDefaults.cardColors(containerColor = StudioSurface),
@@ -207,8 +211,12 @@ fun StudioDashboard(
 }
 
 @Composable
-private fun StudioSpeakerStage() {
-    val channelLabels = listOf("FL", "FR", "ML", "MR", "RL", "RR", "SUB L", "SUB R")
+private fun StudioSpeakerStage(
+    channelRoles: List<String>,
+    channelPositions: List<String>,
+    speakerDistances: List<String>,
+    polarityStates: List<String>
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = StudioSurface),
@@ -247,14 +255,18 @@ private fun StudioSpeakerStage() {
                     drawCircle(Color.White.copy(alpha = 0.8f), 3.dp.toPx(), point)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                channelLabels.take(4).forEachIndexed { index, label ->
-                    ChannelBadge("CH${index + 1}", label, index < 2)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                channelLabels.drop(4).forEachIndexed { index, label ->
-                    ChannelBadge("CH${index + 5}", label, index < 2)
+            Text("CHANNEL TECHNICAL STATUS", color = StudioCyan, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            (0 until 8).toList().chunked(2).forEach { channelPair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    channelPair.forEach { index ->
+                        StudioChannelPanel(
+                            channel = index + 1,
+                            role = channelRoles.getOrNull(index) ?: "—",
+                            position = channelPositions.getOrNull(index) ?: "—",
+                            distance = speakerDistances.getOrNull(index)?.takeIf { it != "0" } ?: "—",
+                            polarity = polarityStates.getOrNull(index) ?: "—"
+                        )
+                    }
                 }
             }
         }
@@ -262,12 +274,24 @@ private fun StudioSpeakerStage() {
 }
 
 @Composable
-private fun RowScope.ChannelBadge(channel: String, label: String, active: Boolean) {
-    Column(
-        Modifier.weight(1f).background(StudioSurfaceRaised, RoundedCornerShape(10.dp)).padding(vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun RowScope.StudioChannelPanel(
+    channel: Int,
+    role: String,
+    position: String,
+    distance: String,
+    polarity: String
+) {
+    Card(
+        modifier = Modifier.weight(1f),
+        colors = CardDefaults.cardColors(containerColor = StudioSurfaceRaised),
+        shape = RoundedCornerShape(12.dp)
     ) {
-        Text(channel, color = if (active) StudioCyan else StudioGreen, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-        Text(label, color = StudioMuted, style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("CH$channel", color = StudioCyan, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(role, color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            Text(position, color = StudioMuted, style = MaterialTheme.typography.labelSmall)
+            Text("Jarak: $distance", color = StudioMuted, style = MaterialTheme.typography.labelSmall)
+            Text("Polariti: $polarity", color = StudioMuted, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
