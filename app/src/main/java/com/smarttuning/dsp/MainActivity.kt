@@ -980,6 +980,58 @@ class MainActivity : ComponentActivity() {
         profileMessage = "Profil '$name' dipadam."
     }
 
+    /**
+     * Validate imported profiles before writing them to SharedPreferences.
+     * Optional fields remain optional for backwards compatibility with older exports.
+     */
+    private fun validateProfileJson(json: JSONObject): String? {
+        if (json.optInt("version", -1) != 1) return "Versi profil tidak disokong."
+        val eq = json.optJSONArray("eq") ?: return "Data EQ 31-band tiada."
+        if (eq.length() != 31) return "Data EQ mesti mengandungi 31 band."
+        for (i in 0 until eq.length()) {
+            val value = eq.optDouble(i, Double.NaN)
+            if (!value.isFinite() || value !in -3.0..3.0) return "Nilai EQ tidak sah pada band ${i + 1}."
+        }
+        if (json.has("selectedChannel")) {
+            val channel = json.optInt("selectedChannel", -1)
+            if (channel !in 1..8) return "Channel pilihan mesti antara 1 hingga 8."
+        }
+        if (json.has("autoEqSensitivity")) {
+            val sensitivity = json.optDouble("autoEqSensitivity", Double.NaN)
+            if (!sensitivity.isFinite() || sensitivity !in 0.5..1.5) return "Sensitiviti Auto EQ tidak sah."
+        }
+        json.optJSONObject("autoEqByChannel")?.let { channels ->
+            for (ch in 1..8) channels.optJSONArray("CH$ch")?.let { values ->
+                if (values.length() != 31) return "Data Auto EQ CH$ch mesti mempunyai 31 band."
+                for (i in 0 until values.length()) {
+                    val value = values.optDouble(i, Double.NaN)
+                    if (!value.isFinite() || value !in -3.0..3.0) return "Nilai Auto EQ CH$ch tidak sah."
+                }
+            }
+        }
+        json.optJSONObject("peqByChannel")?.let { channels ->
+            for (ch in 1..8) channels.optJSONArray("CH$ch")?.let { filters ->
+                if (filters.length() != 8) return "Data PEQ CH$ch mesti mempunyai 8 filter."
+                for (i in 0 until filters.length()) {
+                    val filter = filters.optJSONObject(i) ?: return "Filter PEQ CH$ch tidak sah."
+                    val fc = filter.optDouble("fc", Double.NaN)
+                    val gain = filter.optDouble("gain", Double.NaN)
+                    val q = filter.optDouble("q", Double.NaN)
+                    if (!fc.isFinite() || fc !in 20.0..20000.0 ||
+                        !gain.isFinite() || gain !in -12.0..12.0 ||
+                        !q.isFinite() || q !in 0.1..10.0) return "Parameter PEQ CH$ch tidak sah."
+                }
+            }
+        }
+        listOf("distances", "polarityStates", "polarityChoices", "roles", "positions").forEach { key ->
+            if (json.has(key)) {
+                val array = json.optJSONArray(key) ?: return "Medan $key bukan senarai yang sah."
+                if (array.length() != 8) return "Medan $key mesti mempunyai 8 item."
+            }
+        }
+        return null
+    }
+
     @Composable
     private fun ProfileManagerScreen() {
         LaunchedEffect(Unit) { refreshProfileNames() }
@@ -1015,14 +1067,18 @@ class MainActivity : ComponentActivity() {
         OutlinedButton(onClick = {
             try {
                 val json = JSONObject(profileTransferText)
+                val validationError = validateProfileJson(json)
+                require(validationError == null) { validationError ?: "Profil tidak sah." }
                 val tempName = profileName.trim().ifBlank { "Imported Profile" }
                 val prefs = profilePrefs()
                 val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
-                prefs.edit().putString("profile_$tempName", json.toString())
-                    .putStringSet("names", names.apply { add(tempName) }).apply()
+                val saved = prefs.edit().putString("profile_$tempName", json.toString())
+                    .putStringSet("names", names.apply { add(tempName) }).commit()
+                check(saved) { "Profil tidak dapat disimpan." }
                 refreshProfileNames()
                 loadProfile(tempName)
-                profileMessage = "Profil JSON berjaya diimport sebagai '$tempName'."
+                check(selectedProfile == tempName) { "Profil gagal dipulihkan." }
+                profileMessage = "Profil JSON berjaya disahkan dan diimport sebagai '$tempName'."
             } catch (_: Exception) { profileMessage = "JSON tidak sah atau tidak lengkap." }
         }, modifier = Modifier.fillMaxWidth()) { Text("IMPORT JSON") }
         Text("Profil disimpan secara setempat. Eksport JSON boleh disalin secara manual. Import hanya memulihkan medan profil yang disokong. Tiada tetapan dihantar ke DSP.",
