@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -185,8 +186,13 @@ class MainActivity : ComponentActivity() {
                 error = Color(0xFFFF7B72),
                 onError = Color(0xFF2A0806)
             )
+            val dspShapes = Shapes(
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(20.dp)
+            )
             CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
-            MaterialTheme(colorScheme = dspColors) {
+            MaterialTheme(colorScheme = dspColors, shapes = dspShapes) {
                 var route by remember { mutableStateOf("HOME") }
                 BackHandler(enabled = route != "HOME") {
                     route = "HOME"
@@ -294,15 +300,15 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("PUSAT KAWALAN TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text("Semua analisis dan penyediaan profil boleh dibuat tanpa DSP disambungkan. Penulisan tetapan perkakasan kekal dikunci sehingga protokol disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
             sections.forEach { (heading, entries) ->
-                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF19A9DF))
+                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF20B8E8))
                 entries.forEach { (title, description, route) ->
                     OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(title, style = MaterialTheme.typography.titleSmall)
-                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color(0xFF9BAAB7))
                         }
                     }
                 }
@@ -387,8 +393,8 @@ class MainActivity : ComponentActivity() {
     private fun HomeLevel(label: String, value: Float, onValue: (Float) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("$label:", color = Color.Gray)
-                Text("%+.0f dB".format((value - 0.5f) * 24f), color = Color.Gray)
+                Text("$label:", color = Color(0xFF9BAAB7))
+                Text("%+.0f dB".format((value - 0.5f) * 24f), color = Color(0xFF9BAAB7))
             }
             Slider(value = value, onValueChange = onValue)
         }
@@ -773,8 +779,8 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("TIME ALIGNMENT PRO", color = Color.White, style = MaterialTheme.typography.titleLarge)
             Text("3-WAY ACTIVE • 8 CHANNEL • MANUAL MAPPING", color = Color(0xFF20B8E8), style = MaterialTheme.typography.labelLarge)
-            Text("Pilih channel pada peta kabin. Masukkan jarak sebenar dari setiap speaker ke kedudukan pendengar.", color = Color.LightGray)
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+            Text("Pilih channel pada peta kabin. Masukkan jarak sebenar dari setiap speaker ke kedudukan pendengar.", color = Color(0xFFB8C5D0))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("UNIT PENGUKURAN", color = Color.White, style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -783,7 +789,7 @@ class MainActivity : ComponentActivity() {
                                 label = { Text(unit) })
                         }
                     }
-                    Text("MS memaparkan jarak setara berdasarkan kelajuan bunyi 343 m/s. Pengiraan dalaman tetap menggunakan cm.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("MS memaparkan jarak setara berdasarkan kelajuan bunyi 343 m/s. Pengiraan dalaman tetap menggunakan cm.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
                 }
             }
             CarTopView(selectedChannel = alignmentSelectedChannel,
@@ -816,7 +822,7 @@ class MainActivity : ComponentActivity() {
                     soundstageFocusPosition = Offset(0.50f, 0.50f)
                 }
             )
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("KALIBRASI SKALA PETA", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
@@ -827,7 +833,7 @@ class MainActivity : ComponentActivity() {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
-                    Text("Isi hanya selepas ukuran fizikal lebar/panjang kawasan peta dibuat. Jangan masukkan anggaran.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                    Text("Isi hanya selepas ukuran fizikal lebar/panjang kawasan peta dibuat. Jangan masukkan anggaran.", color = Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
                 }
             }
             val soundstageCalculation = SoundstageAlignmentEngine.calculate(
@@ -835,24 +841,24 @@ class MainActivity : ComponentActivity() {
                 focusPosition = soundstageFocusPosition,
                 mapCentimetresPerUnit = soundstageMapScaleCm.toFloatOrNull() ?: 0f
             )
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("KIRAAN SOUNDSTAGE • 8 CHANNEL", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text(soundstageCalculation.message, color = if (soundstageCalculation.calibrated) Color(0xFF42D6A4) else Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                    Text(soundstageCalculation.message, color = if (soundstageCalculation.calibrated) Color(0xFF65D6A3) else Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
                     if (soundstageCalculation.calibrated) {
                         soundstageCalculation.delaysMs.forEachIndexed { channel, delay ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("CH${channel + 1} • %.1f cm".format(soundstageCalculation.distancesCm[channel]), color = Color.LightGray)
-                                Text("%.3f ms".format(delay), color = Color(0xFF42D6A4))
+                                Text("CH${channel + 1} • %.1f cm".format(soundstageCalculation.distancesCm[channel]), color = Color(0xFFB8C5D0))
+                                Text("%.3f ms".format(delay), color = Color(0xFF65D6A3))
                             }
                         }
                     } else {
-                        Text("Lengkapkan ukuran dan kalibrasi skala sebelum delay boleh dikira.", color = Color.LightGray)
+                        Text("Lengkapkan ukuran dan kalibrasi skala sebelum delay boleh dikira.", color = Color(0xFFB8C5D0))
                     }
-                    Text("PENGHANTARAN DSP: DIKUNCI — protokol Stellar/Nakamichi belum disahkan.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                    Text("PENGHANTARAN DSP: DIKUNCI — protokol Stellar/Nakamichi belum disahkan.", color = Color(0xFFFFB86B), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF293846))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("CH$alignmentSelectedChannel • $channelTitle", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     Text(channelPosition, color = Color(0xFF20B8E8), style = MaterialTheme.typography.bodySmall)
@@ -879,9 +885,9 @@ class MainActivity : ComponentActivity() {
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                            focusedLabelColor = Color(0xFF42D6A4), unfocusedLabelColor = Color.LightGray,
-                            focusedBorderColor = Color(0xFF20B8E8), unfocusedBorderColor = Color(0xFF77838D),
-                            cursorColor = Color(0xFF42D6A4)))
+                            focusedLabelColor = Color(0xFF65D6A3), unfocusedLabelColor = Color(0xFFB8C5D0),
+                            focusedBorderColor = Color(0xFF20B8E8), unfocusedBorderColor = Color(0xFF9BAAB7),
+                            cursorColor = Color(0xFF65D6A3)))
                     Slider(value = displayDistance.coerceIn(0f, displayMax),
                         onValueChange = { value ->
                             val cm = when (alignmentUnit) { "INCH" -> value * 2.54f; "MS" -> value * 34.3f; else -> value }
@@ -893,15 +899,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }, valueRange = 0f..displayMax)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("0", color = Color.LightGray)
-                        Text("%.2f %s".format(displayDistance, displayUnit), color = Color(0xFF42D6A4))
-                        Text("%.0f".format(displayMax), color = Color.LightGray)
+                        Text("0", color = Color(0xFFB8C5D0))
+                        Text("%.2f %s".format(displayDistance, displayUnit), color = Color(0xFF65D6A3))
+                        Text("%.0f".format(displayMax), color = Color(0xFFB8C5D0))
                     }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = alignmentLinkPairs, onCheckedChange = { alignmentLinkPairs = it })
                         Text("LINK PASANGAN L/R", color = Color.White)
                     }
-                    Text("Pemetaan speaker boleh diubah melalui 8-Channel System Setup. Nilai jarak disimpan berasingan bagi setiap channel.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                    Text("Pemetaan speaker boleh diubah melalui 8-Channel System Setup. Nilai jarak disimpan berasingan bagi setiap channel.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { if (alignmentSelectedChannel > 1) alignmentSelectedChannel-- }, modifier = Modifier.weight(1f)) { Text("SEBELUM") }
                         OutlinedButton(onClick = { if (alignmentSelectedChannel < 8) alignmentSelectedChannel++ }, modifier = Modifier.weight(1f)) { Text("SETERUSNYA") }
@@ -913,14 +919,14 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { ch ->
                         Card(Modifier.weight(1f).clickable { alignmentSelectedChannel = ch + 1 },
-                            colors = CardDefaults.cardColors(containerColor = if (alignmentSelectedChannel == ch + 1) Color(0xFF164B60) else Color(0xFF343940))) {
+                            colors = CardDefaults.cardColors(containerColor = if (alignmentSelectedChannel == ch + 1) Color(0xFF16495C) else Color(0xFF293846))) {
                             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("CH${ch + 1}", color = Color(0xFF20B8E8), style = MaterialTheme.typography.labelLarge)
                                 Text(channelRoles[ch].takeIf { it != "Tidak ditetapkan" } ?: listOf("Tweeter","Tweeter","Midrange","Midrange","Midbass","Midbass","Subwoofer","Subwoofer")[ch],
                                     color = Color.White, style = MaterialTheme.typography.bodySmall)
-                                Text("${speakerDistances[ch]} cm", color = Color(0xFF42D6A4), style = MaterialTheme.typography.titleSmall)
+                                Text("${speakerDistances[ch]} cm", color = Color(0xFF65D6A3), style = MaterialTheme.typography.titleSmall)
                                 Text(if (alignmentResults.size == 8) "%.3f ms".format(alignmentResults[ch]) else "Belum dikira",
-                                    color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -930,20 +936,20 @@ class MainActivity : ComponentActivity() {
                 alignmentResults = TimeAlignmentEngine.calculate(speakerDistances.map { it.toFloatOrNull() ?: 0f })
             }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY 8 CHANNEL") }
             if (alignmentResults.size == 8) {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36))) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("HASIL KIRAAN DELAY (ms)", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         alignmentResults.forEachIndexed { ch, delay ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("CH${ch + 1}", color = Color.LightGray)
-                                Text("%.3f ms".format(delay), color = Color(0xFF42D6A4))
+                                Text("CH${ch + 1}", color = Color(0xFFB8C5D0))
+                                Text("%.3f ms".format(delay), color = Color(0xFF65D6A3))
                             }
                         }
                         OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("PADAM HASIL KIRAAN") }
                     }
                 }
             }
-            Text("Kiraan teori menggunakan kelajuan bunyi 343 m/s dan jarak relatif kepada speaker paling jauh. Sahkan melalui pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            Text("Kiraan teori menggunakan kelajuan bunyi 343 m/s dan jarak relatif kepada speaker paling jauh. Sahkan melalui pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -1100,7 +1106,7 @@ class MainActivity : ComponentActivity() {
     private fun ChannelSetupScreen() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("8-CHANNEL SYSTEM SETUP", color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Text("Pilih kedudukan speaker pada gambaran kabin kereta. Tetapkan fungsi dan lokasinya.", color = Color.LightGray)
+            Text("Pilih kedudukan speaker pada gambaran kabin kereta. Tetapkan fungsi dan lokasinya.", color = Color(0xFFB8C5D0))
             CarTopView(selectedChannel = channelSetupSelected,
                 onSelect = { channelSetupSelected = it },
                 labels = (1..8).map { "CH$it" },
@@ -1120,17 +1126,17 @@ class MainActivity : ComponentActivity() {
                 },
                 dragDriver = dragDriverMarker,
                 onDragDriverChange = { dragDriverMarker = it })
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF293846))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val index = channelSetupSelected - 1
                     Text("SALURAN DIPILIH • CH$channelSetupSelected", color = Color.White, style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(value = channelRoles[index], onValueChange = { if (it.length <= 28) channelRoles[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Jenis speaker / fungsi") }, singleLine = true)
-                    Text("PILIH FUNGSI", color = Color.LightGray, style = MaterialTheme.typography.labelLarge)
+                    Text("PILIH FUNGSI", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelLarge)
                     listOf("Tweeter", "Midrange", "Midbass", "Subwoofer", "Full Range").chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { role -> FilterChip(selected = channelRoles[index].equals(role, true), onClick = { channelRoles[index] = role }, label = { Text(role) }) } }
                     }
                     OutlinedTextField(value = channelPositions[index], onValueChange = { if (it.length <= 36) channelPositions[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Lokasi speaker") }, singleLine = true)
-                    Text("PILIH LOKASI", color = Color.LightGray, style = MaterialTheme.typography.labelLarge)
+                    Text("PILIH LOKASI", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelLarge)
                     listOf("Depan kiri", "Depan kanan", "Belakang kiri", "Belakang kanan", "Tengah / Dashboard", "Subwoofer / Boot").chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { location -> FilterChip(selected = channelPositions[index].equals(location, true), onClick = { channelPositions[index] = location }, label = { Text(location) }) } }
                     }
@@ -1142,13 +1148,13 @@ class MainActivity : ComponentActivity() {
             }
             Text("RINGKASAN PEMETAAN", color = Color.White, style = MaterialTheme.typography.titleMedium)
             (0 until 8).forEach { index ->
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (channelSetupSelected == index + 1) Color(0xFF164B60) else Color(0xFF343940))) {
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (channelSetupSelected == index + 1) Color(0xFF16495C) else Color(0xFF293846))) {
                     Row(Modifier.fillMaxWidth().clickable { channelSetupSelected = index + 1 }.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("CH${index + 1} • ${channelRoles[index]}", color = Color.White)
-                            Text(channelPositions[index], color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                            Text(channelPositions[index], color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text("EDIT", color = Color(0xFF42D6A4))
+                        Text("EDIT", color = Color(0xFF65D6A3))
                     }
                 }
             }
@@ -1158,7 +1164,7 @@ class MainActivity : ComponentActivity() {
                 for (i in 0 until 8) { channelRoles[i] = "Tidak ditetapkan"; channelPositions[i] = "Belum ditetapkan" }
                 channelSetupSaved = false
             }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
-            Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -1770,7 +1776,7 @@ class MainActivity : ComponentActivity() {
             Text("PUSAT INTEGRASI DSP", style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text(
                 "Pilih model sasaran untuk melihat bukti dan halangan protokol. Pengesanan Bluetooth bukan bukti protokol telah disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
             )
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
@@ -1788,29 +1794,29 @@ class MainActivity : ComponentActivity() {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
-                color = Color(0xFF343940),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF59616A))
+                color = Color(0xFF293846),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF526575))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(targetName, style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("STATUS PROTOKOL", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                        Text("STATUS PROTOKOL", color = Color(0xFFB8C5D0), style = MaterialTheme.typography.labelMedium)
                         Text("BELUM DISAHKAN", color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge)
                     }
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                     ReadinessRow("Pengesanan", readiness.discoveryAvailable, if (readiness.discoveryAvailable) "Asas discovery tersedia" else "Belum tersedia / belum diuji")
                     ReadinessRow("Protokol", readiness.protocolVerified, "Pemetaan komunikasi disahkan")
                     ReadinessRow("Bacaan tetapan", readiness.readPathVerified, "Read path disahkan")
                     ReadinessRow("Keserasian model", readiness.modelCompatibilityVerified, "Model dan firmware disahkan")
                     ReadinessRow("Penulisan tetapan", readiness.writePathVerified, "Write path disahkan")
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                     Text(
                         "BACA: ${if (readiness.canReadSettings) "DIBENARKAN" else "DIKUNCI"}     TULIS: ${if (readiness.canWriteSettings) "DIBENARKAN" else "DIKUNCI"}",
                         color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge
                     )
                     Text(
                         "Kunci keselamatan dikekalkan sehingga bukti protokol, model dan ujian perkakasan lengkap.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
                     )
                 }
             }
@@ -1821,12 +1827,12 @@ class MainActivity : ComponentActivity() {
                 }
                 if (showNakamichiEvidence) {
                     Text("BLE GATT • SERVICE AE00", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                    Text("Characteristic AE01 dan AE02 dikenal pasti daripada APK rujukan. Peranan TX/RX belum disahkan; UUID sahaja tidak membuktikan protokol.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    Text("Characteristic AE01 dan AE02 dikenal pasti daripada APK rujukan. Peranan TX/RX belum disahkan; UUID sahaja tidak membuktikan protokol.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     Text("TX/RX mapping: BELUM DISAHKAN", color = Color(0xFFFFB86B))
                     Text("Format paket: BELUM DISAHKAN", color = Color(0xFFFFB86B))
                     Text("Write: DINYAHKAN", color = Color(0xFFFFB86B))
                     NakamichiProtocolResearch.unresolvedItems.forEach {
-                        Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     }
                 }
             } else {
@@ -1836,35 +1842,35 @@ class MainActivity : ComponentActivity() {
                 if (showStellarEvidence) {
                     Text("UUID DIPERHATIKAN", style = MaterialTheme.typography.labelLarge, color = Color.White)
                     StellarProtocolResearch.observedUuids.forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                     }
                     evidence.forEach { item ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Text(item.feature, style = MaterialTheme.typography.labelLarge, color = Color.White)
-                            Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                            Text(item.verification, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
+                            Text(item.verification, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                         }
-                        HorizontalDivider(color = Color(0xFF59616A))
+                        HorizontalDivider(color = Color(0xFF526575))
                     }
-                    blockers.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray) }
+                    blockers.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)) }
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF59616A))
+            HorizontalDivider(color = Color(0xFF526575))
             Text("PENGESANAN PERANTI", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(
                 if (selectedTarget == DspTarget.NAKAMICHI_NDSK4085AU)
                     "Imbas BLE untuk mencari peranti. Sambungan hanya discovery; tiada arahan konfigurasi dihantar."
                 else
                     "Imbasan BLE ialah inventori peranti sahaja dan tidak mengesahkan sambungan protokol Stellar.",
-                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { requestBlePermissionsAndScan() }) { Text("IMBAS BLE") }
                 OutlinedButton(onClick = { ble.stopScan() }) { Text("HENTI") }
             }
             if (devices.isEmpty()) {
-                Text("Belum ada peranti ditemui.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Belum ada peranti ditemui.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
             } else {
                 devices.forEach { device ->
                     OutlinedButton(onClick = { ble.connect(device.second) }, modifier = Modifier.fillMaxWidth()) {
@@ -1877,23 +1883,23 @@ class MainActivity : ComponentActivity() {
                 Text(if (showCommandCatalog) "TUTUP KATALOG ARAHAN RUJUKAN" else "BUKA KATALOG ARAHAN RUJUKAN • ${ReferenceProtocolCatalog.commandCount}")
             }
             if (showCommandCatalog) {
-                Text("Katalog ini ialah bahan kajian sahaja. Ia bukan protokol disahkan dan tiada arahan dihantar.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                Text("Katalog ini ialah bahan kajian sahaja. Ia bukan protokol disahkan dan tiada arahan dihantar.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                 ReferenceProtocolCatalog.groups.forEach { group ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         Text(group.name, style = MaterialTheme.typography.labelLarge, color = Color.White)
                         group.commands.forEach { command ->
-                            Text("• $command", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            Text("• $command", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
                         }
-                        Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA3AB))
+                        Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9BAAB7))
                     }
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    HorizontalDivider(color = Color(0xFF526575))
                 }
             }
             Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                 logs.forEach { line ->
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-                    HorizontalDivider(color = Color(0xFF59616A))
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB8C5D0))
+                    HorizontalDivider(color = Color(0xFF526575))
                 }
             }
             Text(
@@ -1908,7 +1914,7 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                Text(detail, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text(detail, color = Color(0xFFB8C5D0), style = MaterialTheme.typography.bodySmall)
             }
             Text(
                 if (verified) "SAH" else "BELUM",
@@ -1998,12 +2004,12 @@ private fun RtaGraph(values: List<Float>, modifier: Modifier = Modifier, peakVal
         val barWidth = (size.width - gap * (count - 1)) / count
         for (line in 1..4) {
             val y = size.height * line / 5f
-            drawLine(Color.DarkGray, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            drawLine(Color(0xFF526575), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
         }
         values.forEachIndexed { index, value ->
             val height = value.coerceIn(0f, 1f) * size.height * 0.94f
             val left = index * (barWidth + gap)
-            drawRect(Color(0xFF42D6A4), Offset(left, size.height - height),
+            drawRect(Color(0xFF65D6A3), Offset(left, size.height - height),
                 androidx.compose.ui.geometry.Size(barWidth, height))
             if (peakValues != null && index < peakValues.size) {
                 val peakY = size.height - peakValues[index].coerceIn(0f, 1f) * size.height * 0.94f
