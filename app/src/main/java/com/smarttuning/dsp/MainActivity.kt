@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private var autoEqExport by mutableStateOf("")
     private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
+    private var alignmentTemperatureText by mutableStateOf("20")
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
@@ -316,7 +317,8 @@ class MainActivity : ComponentActivity() {
             masterTuningReport = MasterTuningEngine.analyze(
                 spectrum.toList(), speakerDistances.map { it.toFloatOrNull() ?: 0f },
                 channelRoles.toList(), channelPositions.toList(), crossoverProfile,
-                hpfText.toIntOrNull(), lpfText.toIntOrNull(), crossoverSlope, polarityStates.toList()
+                hpfText.toIntOrNull(), lpfText.toIntOrNull(), crossoverSlope, polarityStates.toList(),
+                alignmentTemperatureText.toFloatOrNull() ?: 20f
             )
         }, modifier = Modifier.fillMaxWidth()) { Text("JANA ANALISIS MASTER") }
         if (masterTuningReport.isNotBlank()) {
@@ -507,7 +509,15 @@ class MainActivity : ComponentActivity() {
             if (spectrum.any { it > 0f }) {
                 autoEqPrevious = autoEqByChannel[selectedChannel] ?: emptyList()
                 pushEqHistory()
-                autoEq = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
+                val initialSuggestion = AutoEqEngine.suggest(spectrum.toList(), autoEqTarget, autoEqSensitivity)
+                autoEq = AcousticCalibrationEngine.suggestGraphicEq(
+                    measuredDb = initialSuggestion.map { -it },
+                    targetDb = List(AcousticCalibrationEngine.EQ_BAND_COUNT) { 0f },
+                    sensitivity = 1f,
+                    maxCutDb = 3f,
+                    maxBoostDb = 3f,
+                    smoothingRadius = 1
+                ).gainsDb
                 autoEqReady = true
                 autoEqByChannel = autoEqByChannel + (selectedChannel to autoEq)
                 getSharedPreferences("dsp_auto_eq_advanced", MODE_PRIVATE).edit()
@@ -612,6 +622,14 @@ class MainActivity : ComponentActivity() {
     private fun TimeAlignmentScreen() {
         Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
         Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = alignmentTemperatureText,
+            onValueChange = { value -> if (value.length <= 5 && value.all { it.isDigit() || it == '.' || it == '-' }) alignmentTemperatureText = value },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Suhu persekitaran (°C)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxWidth().height(330.dp)) {
             items((0 until 8).toList()) { index ->
@@ -633,7 +651,14 @@ class MainActivity : ComponentActivity() {
         }
         Button(onClick = {
             val values = speakerDistances.map { it.toFloatOrNull() ?: 0f }
-            alignmentResults = TimeAlignmentEngine.calculate(values)
+            val temperature = alignmentTemperatureText.toFloatOrNull() ?: 20f
+            alignmentResults = runCatching {
+                AcousticCalibrationEngine.calculateRelativeDelaysMs(values, temperature)
+            }.getOrElse { error ->
+                alignmentResults = emptyList()
+                alignmentTemperatureText = "20"
+                emptyList()
+            }
         }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
         if (alignmentResults.isNotEmpty()) {
             Text("CADANGAN DELAY (ms)", style = MaterialTheme.typography.titleMedium)
@@ -645,7 +670,7 @@ class MainActivity : ComponentActivity() {
             }
             OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
         }
-        Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
+        Text("Kiraan mengambil kira suhu untuk anggaran kelajuan bunyi. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
 
 
