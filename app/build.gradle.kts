@@ -1,3 +1,6 @@
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -52,7 +55,6 @@ android {
     buildFeatures { compose = true }
 }
 
-// Generate all launcher densities from one supplied master logo.
 val launcherIconRes = layout.buildDirectory.dir("generated/res/launcherIcons")
 android.sourceSets.getByName("main").res.srcDir(launcherIconRes)
 
@@ -74,17 +76,15 @@ val generateLauncherIcons = tasks.register("generateLauncherIcons") {
         )
 
         densitySizes.forEach { (folder, size) ->
-            val icon = java.awt.image.BufferedImage(
-                size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB
-            )
+            val icon = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
             val graphics = icon.createGraphics()
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_INTERPOLATION,
-                java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC
+                RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BICUBIC
             )
             graphics.setRenderingHint(
-                java.awt.RenderingHints.KEY_RENDERING,
-                java.awt.RenderingHints.VALUE_RENDER_QUALITY
+                RenderingHints.KEY_RENDERING,
+                RenderingHints.VALUE_RENDER_QUALITY
             )
             graphics.drawImage(sourceImage, 0, 0, size, size, null)
             graphics.dispose()
@@ -94,18 +94,15 @@ val generateLauncherIcons = tasks.register("generateLauncherIcons") {
             javax.imageio.ImageIO.write(icon, "png", target)
         }
 
-        // Adaptive foreground artwork stays inside Android's central 61% safe zone.
-        val foreground = java.awt.image.BufferedImage(
-            432, 432, java.awt.image.BufferedImage.TYPE_INT_ARGB
-        )
+        val foreground = BufferedImage(432, 432, BufferedImage.TYPE_INT_ARGB)
         val foregroundGraphics = foreground.createGraphics()
         foregroundGraphics.setRenderingHint(
-            java.awt.RenderingHints.KEY_INTERPOLATION,
-            java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC
+            RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BICUBIC
         )
         foregroundGraphics.setRenderingHint(
-            java.awt.RenderingHints.KEY_RENDERING,
-            java.awt.RenderingHints.VALUE_RENDER_QUALITY
+            RenderingHints.KEY_RENDERING,
+            RenderingHints.VALUE_RENDER_QUALITY
         )
         foregroundGraphics.drawImage(sourceImage, 84, 84, 264, 264, null)
         foregroundGraphics.dispose()
