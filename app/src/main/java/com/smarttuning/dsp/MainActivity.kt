@@ -283,40 +283,78 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            Spacer(Modifier.height(12.dp))
-            (1..6).toList().chunked(3).forEach { slots ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    slots.forEach { slot ->
-                        OutlinedButton(onClick = { selectedDevicePreset = slot }, modifier = Modifier.weight(1f).height(48.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (selectedDevicePreset == slot) Color(0xFF19A9DF) else Color.White,
-                                contentColor = if (selectedDevicePreset == slot) Color.White else Color.Gray)) {
-                            Text(slot.toString(), style = MaterialTheme.typography.titleMedium)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Text("PUSAT KAWALAN SISTEM AUDIO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Pilih preset, sambung ke modul tuning dan urus konfigurasi sistem anda.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("DEVICE PRESET", style = MaterialTheme.typography.titleMedium)
+                        Text("SLOT ${selectedDevicePreset}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                    }
+                    (1..6).toList().chunked(3).forEach { slots ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            slots.forEach { slot ->
+                                OutlinedButton(
+                                    onClick = { selectedDevicePreset = slot },
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (selectedDevicePreset == slot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = if (selectedDevicePreset == slot) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                ) { Text("PRESET $slot", style = MaterialTheme.typography.labelLarge) }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Save, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("SIMPAN")
+                        }
+                        OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.FolderOpen, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("MUAT")
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { onPresetSave(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Save", color = Color(0xFF19A9DF))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("MODUL TUNING", style = MaterialTheme.typography.titleMedium)
+                    Text("RTA • AUTO EQ • CROSSOVER • TIME ALIGNMENT", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("BUKA PUSAT TUNING", style = MaterialTheme.typography.titleSmall)
+                    }
                 }
-                OutlinedButton(onClick = { onPresetLoad(selectedDevicePreset) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Load", color = Color(0xFF19A9DF))
-                }
             }
-            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
-            Text("SAMBUNGAN PERANTI DSP", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            Text("Pilih sambungan perkakasan. Kawalan tulis hanya akan dibuka selepas protokol model disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-            Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
-                Icon(Icons.Filled.GraphicEq, contentDescription = null)
-                Spacer(Modifier.width(10.dp))
-                Text("BUKA MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
-            }
+            Text("Kawalan tulis ke DSP kekal dikunci sehingga protokol model disahkan.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 
