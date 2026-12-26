@@ -639,7 +639,13 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(value = speakerDistances[index], onValueChange = { value ->
                         if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) { speakerDistances[index] = value; alignmentResults = emptyList() }
                     }, modifier = Modifier.fillMaxWidth(), label = { Text("Jarak (cm)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF42D6A4), unfocusedLabelColor = Color.LightGray,
+                            focusedBorderColor = Color(0xFF19A9DF), unfocusedBorderColor = Color(0xFF77838D),
+                            cursorColor = Color(0xFF42D6A4)
+                        ))
                     val currentDistance = speakerDistances[index].toFloatOrNull()?.coerceIn(0f, 500f) ?: 0f
                     Slider(value = currentDistance, onValueChange = { speakerDistances[index] = it.toInt().toString(); alignmentResults = emptyList() }, valueRange = 0f..500f)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
