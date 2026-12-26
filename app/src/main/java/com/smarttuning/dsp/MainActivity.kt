@@ -158,8 +158,9 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
+                var studioMode by remember { mutableStateOf(StudioMode.PRO) }
                 BackHandler(enabled = route != "HOME") {
-                    route = if (route == "TOOLS") "HOME" else "TOOLS"
+                    route = "HOME"
                 }
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -176,7 +177,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
                             }
-                            Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                TextButton(onClick = { studioMode = if (studioMode == StudioMode.PRO) StudioMode.EASY else StudioMode.PRO }) {
+                                    Text(if (studioMode == StudioMode.PRO) "PRO" else "EASY", color = Color(0xFF19A9DF))
+                                }
+                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            }
                         }
                         HorizontalDivider(color = Color(0xFFE0E3E6))
                         when (route) {
@@ -184,7 +190,19 @@ class MainActivity : ComponentActivity() {
                                 onAdvanced = { route = "TOOLS" },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                
+                                onStudio = { route = "STUDIO" }
+                            )
+                            "STUDIO" -> StudioDashboard(
+                                mode = studioMode,
+                                onNavigate = { selected -> route = selected },
+                                selectedPreset = selectedDevicePreset,
+                                onPresetSelect = { selectedDevicePreset = it },
+                                onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
+                                onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
+                                channelRoles = channelRoles.toList(),
+                                channelPositions = channelPositions.toList(),
+                                speakerDistances = speakerDistances.toList(),
+                                polarityStates = polarityStates.toList()
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
@@ -246,7 +264,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
+    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit, onStudio: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
@@ -300,6 +318,9 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { homeVolume = (homeVolume + 0.02f).coerceAtMost(1f) }) { Text("+") }
             }
             Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onStudio, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("MODERN HI-TECH STUDIO • 8 CHANNEL", color = Color(0xFF19A9DF))
+            }
             Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
                 Icon(Icons.Filled.GraphicEq, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
