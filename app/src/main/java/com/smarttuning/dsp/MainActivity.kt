@@ -614,7 +614,7 @@ class MainActivity : ComponentActivity() {
         if (eqEditorMode == "31-Band Graphic EQ") {
         Text("TARGET CURVE", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Flat", "Warm", "Bright").forEach { target ->
+            listOf("Flat", "Warm", "Bright", "Rock", "Pop", "Jazz", "Classical", "Acoustic", "Vocal", "Electronic").forEach { target ->
                 FilterChip(selected = autoEqTarget == target, onClick = { autoEqTarget = target },
                     label = { Text(target) })
             }
