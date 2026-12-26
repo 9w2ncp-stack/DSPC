@@ -914,10 +914,23 @@ class MainActivity : ComponentActivity() {
     private fun saveProfile(name: String): Boolean {
         val clean = name.trim()
         if (clean.isBlank()) { profileMessage = "Masukkan nama profil."; return false }
+        if (clean.length > 40) { profileMessage = "Nama profil maksimum 40 aksara."; return false }
+        val snapshot = currentProfileJson()
+        val validationError = validateProfileJson(snapshot)
+        if (validationError != null) {
+            profileMessage = "Profil tidak disimpan: $validationError"
+            return false
+        }
         val prefs = profilePrefs()
         val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
-        prefs.edit().putString("profile_$clean", currentProfileJson().toString())
-            .putStringSet("names", names.apply { add(clean) }).apply()
+        val saved = prefs.edit()
+            .putString("profile_$clean", snapshot.toString())
+            .putStringSet("names", names.apply { add(clean) })
+            .commit()
+        if (!saved) {
+            profileMessage = "Profil gagal disimpan ke storan telefon."
+            return false
+        }
         selectedProfile = clean
         refreshProfileNames()
         profileMessage = "Profil '$clean' berjaya disimpan."
@@ -926,7 +939,16 @@ class MainActivity : ComponentActivity() {
 
     private fun loadProfile(name: String) {
         try {
-            val json = JSONObject(profilePrefs().getString("profile_$name", null) ?: return)
+            val raw = profilePrefs().getString("profile_$name", null) ?: run {
+                profileMessage = "Profil '$name' tidak ditemui."
+                return
+            }
+            val json = JSONObject(raw)
+            val validationError = validateProfileJson(json)
+            if (validationError != null) {
+                profileMessage = "Profil '$name' tidak dimuatkan: $validationError"
+                return
+            }
             val eq = json.optJSONArray("eq")
             if (eq != null && eq.length() == 31) autoEq = List(31) { eq.optDouble(it, 0.0).toFloat() }
             autoEqReady = json.optBoolean("eqReady", false)
@@ -1030,13 +1052,20 @@ class MainActivity : ComponentActivity() {
             val value = eq.optDouble(i, Double.NaN)
             if (!value.isFinite() || value !in -3.0..3.0) return "Nilai EQ tidak sah pada band ${i + 1}."
         }
+        if (json.has("eqReady") && json.opt("eqReady") !is Boolean) return "Status EQ tidak sah."
         if (json.has("selectedChannel")) {
             val channel = json.optInt("selectedChannel", -1)
             if (channel !in 1..8) return "Channel pilihan mesti antara 1 hingga 8."
         }
+        if (json.has("autoEqTarget") && json.optString("autoEqTarget") !in listOf("Flat", "Warm", "Bright")) {
+            return "Target curve Auto EQ tidak disokong."
+        }
         if (json.has("autoEqSensitivity")) {
             val sensitivity = json.optDouble("autoEqSensitivity", Double.NaN)
             if (!sensitivity.isFinite() || sensitivity !in 0.5..1.5) return "Sensitiviti Auto EQ tidak sah."
+        }
+        if (json.has("autoEqByChannel") && json.optJSONObject("autoEqByChannel") == null) {
+            return "Struktur Auto EQ channel tidak sah."
         }
         json.optJSONObject("autoEqByChannel")?.let { channels ->
             for (ch in 1..8) channels.optJSONArray("CH$ch")?.let { values ->
@@ -1046,6 +1075,9 @@ class MainActivity : ComponentActivity() {
                     if (!value.isFinite() || value !in -3.0..3.0) return "Nilai Auto EQ CH$ch tidak sah."
                 }
             }
+        }
+        if (json.has("peqByChannel") && json.optJSONObject("peqByChannel") == null) {
+            return "Struktur Parametric EQ channel tidak sah."
         }
         json.optJSONObject("peqByChannel")?.let { channels ->
             for (ch in 1..8) channels.optJSONArray("CH$ch")?.let { filters ->
@@ -1065,7 +1097,41 @@ class MainActivity : ComponentActivity() {
             if (json.has(key)) {
                 val array = json.optJSONArray(key) ?: return "Medan $key bukan senarai yang sah."
                 if (array.length() != 8) return "Medan $key mesti mempunyai 8 item."
+                for (i in 0 until array.length()) {
+                    when (key) {
+                        "distances" -> {
+                            val distance = array.optString(i).toFloatOrNull()
+                            if (distance == null || !distance.isFinite() || distance !in 0f..1000f) {
+                                return "Jarak speaker pada channel ${i + 1} mesti antara 0 hingga 1000 cm."
+                            }
+                        }
+                        "polarityChoices" -> if (array.opt(i) !is Boolean) return "Pilihan polariti mesti bernilai boolean."
+                        else -> if (array.opt(i) !is String) return "Item $key mesti berbentuk teks."
+                    }
+                }
             }
+        }
+        if (json.has("slope") && json.optInt("slope", -1) !in listOf(12, 18, 24, 36, 48)) {
+            return "Crossover slope tidak disokong."
+        }
+        listOf("hpf", "lpf", "threeWaySubLpf", "threeWayMidbassHpf", "threeWayMidbassLpf",
+            "threeWayMidrangeHpf", "threeWayMidrangeLpf", "threeWayTweeterHpf").forEach { key ->
+            if (json.has(key)) {
+                val value = json.optString(key).toIntOrNull()
+                if (value == null || value !in 0..20000) return "Frekuensi $key mesti antara 0 hingga 20000 Hz."
+            }
+        }
+        listOf("homeTreble", "homeMiddle", "homeBass", "homeSub", "homeVolume").forEach { key ->
+            if (json.has(key)) {
+                val value = json.optDouble(key, Double.NaN)
+                if (!value.isFinite() || value !in 0.0..1.0) return "Nilai $key tidak sah."
+            }
+        }
+        if (json.has("homeMainSource") && json.optString("homeMainSource") !in listOf("HiLevel", "AUX")) {
+            return "Sumber audio utama tidak disokong."
+        }
+        if (json.has("homeMixSource") && json.optString("homeMixSource") !in listOf("OFF", "Bluetooth")) {
+            return "Sumber audio campuran tidak disokong."
         }
         return null
     }
