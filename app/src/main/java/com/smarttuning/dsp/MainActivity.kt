@@ -208,6 +208,21 @@ class MainActivity : ComponentActivity() {
                                 route = selected
                             }
                             "RTA" -> RtaScreen()
+                            "AUTO_TUNING" -> AutoTuningWizardScreen(
+                                spectrum = spectrum.toList(),
+                                distancesCm = speakerDistances.map { it.toFloatOrNull() ?: 0f },
+                                roles = channelRoles.toList(),
+                                positions = channelPositions.toList(),
+                                crossoverName = crossoverProfile,
+                                hpf = hpfText.toIntOrNull(),
+                                lpf = lpfText.toIntOrNull(),
+                                slope = crossoverSlope,
+                                phaseChecks = polarityStates.toList(),
+                                onOpenRta = { route = "RTA" },
+                                onOpenChannelSetup = { route = "CHANNEL_SETUP" },
+                                onOpenAlignment = { route = "ALIGNMENT" },
+                                onOpenCrossover = { route = "CROSSOVER" }
+                            )
                             "AUTO_EQ" -> AutoEqScreen()
                             "MASTER" -> MasterTuningScreen()
                             "CROSSOVER" -> CrossoverScreen()
