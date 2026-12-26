@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -31,12 +32,13 @@ fun CarTopView(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 "PETA KABIN • PILIH CHANNEL",
                 color = Color.White,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.titleSmall
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 (1..2).forEach { channel ->
@@ -48,7 +50,7 @@ fun CarTopView(
                     )
                 }
             }
-            Canvas(Modifier.fillMaxWidth().height(210.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(270.dp).padding(horizontal = 12.dp)) {
                 val carWidth = size.width * 0.48f
                 val carHeight = size.height * 0.94f
                 val left = (size.width - carWidth) / 2f
@@ -60,16 +62,37 @@ fun CarTopView(
                     cornerRadius = CornerRadius(48f, 48f)
                 )
                 drawRoundRect(
+                    color = Color(0xFF20B8E8),
+                    topLeft = Offset(left, top),
+                    size = Size(carWidth, carHeight),
+                    cornerRadius = CornerRadius(48f, 48f),
+                    style = Stroke(width = 3f)
+                )
+                drawRoundRect(
                     color = Color(0xFF263746),
                     topLeft = Offset(left + carWidth * 0.14f, top + carHeight * 0.13f),
                     size = Size(carWidth * 0.72f, carHeight * 0.27f),
                     cornerRadius = CornerRadius(24f, 24f)
                 )
                 drawRoundRect(
+                    color = Color(0xFF8EA4B4),
+                    topLeft = Offset(left + carWidth * 0.14f, top + carHeight * 0.13f),
+                    size = Size(carWidth * 0.72f, carHeight * 0.27f),
+                    cornerRadius = CornerRadius(24f, 24f),
+                    style = Stroke(width = 2f)
+                )
+                drawRoundRect(
                     color = Color(0xFF263746),
                     topLeft = Offset(left + carWidth * 0.14f, top + carHeight * 0.59f),
                     size = Size(carWidth * 0.72f, carHeight * 0.25f),
                     cornerRadius = CornerRadius(20f, 20f)
+                )
+                drawRoundRect(
+                    color = Color(0xFF8EA4B4),
+                    topLeft = Offset(left + carWidth * 0.14f, top + carHeight * 0.59f),
+                    size = Size(carWidth * 0.72f, carHeight * 0.25f),
+                    cornerRadius = CornerRadius(20f, 20f),
+                    style = Stroke(width = 2f)
                 )
                 drawRoundRect(
                     color = Color(0xFF657987),
@@ -101,8 +124,17 @@ fun CarTopView(
                     size = Size(carWidth * 0.12f, carHeight * 0.17f),
                     cornerRadius = CornerRadius(8f, 8f)
                 )
+                drawLine(Color(0xFF20B8E8), Offset(left + carWidth * 0.5f, top + carHeight * 0.04f),
+                    Offset(left + carWidth * 0.5f, top + carHeight * 0.94f), 2f)
                 drawLine(Color(0xFF42D6A4), Offset(left + carWidth * 0.5f, top + carHeight * 0.42f),
-                    Offset(left + carWidth * 0.5f, top + carHeight * 0.57f), 3f)
+                    Offset(left + carWidth * 0.5f, top + carHeight * 0.57f), 4f)
+                // Front/rear speaker position markers
+                listOf(0.25f to 0.25f, 0.75f to 0.25f, 0.25f to 0.68f, 0.75f to 0.68f).forEach { (x, y) ->
+                    drawCircle(Color(0xFF20B8E8), radius = 8f,
+                        center = Offset(left + carWidth * x, top + carHeight * y))
+                    drawCircle(Color.White, radius = 3f,
+                        center = Offset(left + carWidth * x, top + carHeight * y))
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 (3..4).forEach { channel ->
@@ -123,9 +155,10 @@ fun CarTopView(
                 }
             }
             Text(
-                "Depan kereta di bahagian atas • Belakang / boot di bahagian bawah",
-                color = Color.LightGray,
-                modifier = Modifier.fillMaxWidth()
+                "DEPAN  ↑     •     BELAKANG / BOOT  ↓",
+                color = Color(0xFF9EABB6),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium
             )
         }
     }
