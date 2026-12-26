@@ -1309,58 +1309,175 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun DspScreen() {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { requestBlePermissionsAndScan() }) { Text("Imbas DSP") }
-            OutlinedButton(onClick = { ble.stopScan() }) { Text("Henti") }
+        var selectedTarget by remember { mutableStateOf(DspTarget.STELLAR_8_CHANNEL) }
+        var showStellarEvidence by remember { mutableStateOf(false) }
+        var showNakamichiEvidence by remember { mutableStateOf(false) }
+        var showCommandCatalog by remember { mutableStateOf(false) }
+        val readiness = HardwareIntegrationReadiness.forTarget(selectedTarget)
+        val targetName = when (selectedTarget) {
+            DspTarget.STELLAR_8_CHANNEL -> "STELLAR 8-CHANNEL"
+            DspTarget.NAKAMICHI_NDSK4085AU -> "NAKAMICHI NDSK4085AU"
         }
-        Spacer(Modifier.height(12.dp))
-        Text("Peranti ditemui", style = MaterialTheme.typography.titleMedium)
-        devices.forEach { d ->
-            OutlinedButton(onClick = { ble.connect(d.second) }, modifier = Modifier.fillMaxWidth()) {
-                Text("${d.first} • ${d.second} • ${d.third} dBm")
+        val evidence = when (selectedTarget) {
+            DspTarget.STELLAR_8_CHANNEL -> StellarProtocolResearch.evidence
+            DspTarget.NAKAMICHI_NDSK4085AU -> emptyList()
+        }
+        val blockers = readiness.blockers
+
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("PUSAT INTEGRASI DSP", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(
+                "Pilih model sasaran untuk melihat bukti dan halangan protokol. Pengesanan Bluetooth bukan bukti protokol telah disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = selectedTarget == DspTarget.STELLAR_8_CHANNEL,
+                    onClick = { selectedTarget = DspTarget.STELLAR_8_CHANNEL },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2)
+                ) { Text("STELLAR") }
+                SegmentedButton(
+                    selected = selectedTarget == DspTarget.NAKAMICHI_NDSK4085AU,
+                    onClick = { selectedTarget = DspTarget.NAKAMICHI_NDSK4085AU },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2)
+                ) { Text("NAKAMICHI") }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(Modifier.fillMaxWidth().height(220.dp)) {
-            items(logs) { line -> Text(line, style = MaterialTheme.typography.bodySmall); HorizontalDivider() }
-        }
-        HorizontalDivider(Modifier.padding(vertical = 10.dp))
-        Text("PROTOCOL RESEARCH • APK 9W2NCP", style = MaterialTheme.typography.titleMedium)
-        Text("Bukti arahan yang ditemui dalam APK. Ini belum disahkan sebagai protokol Stellar dan tidak dihantar ke DSP.",
-            style = MaterialTheme.typography.bodySmall)
-        Text("UUID diperhatikan", style = MaterialTheme.typography.labelLarge)
-        StellarProtocolResearch.observedUuids.forEach { uuid ->
-            Text(uuid, style = MaterialTheme.typography.bodySmall)
-        }
-        StellarProtocolResearch.evidence.forEach { item ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text(item.feature, style = MaterialTheme.typography.labelLarge)
-                Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}",
-                    style = MaterialTheme.typography.bodySmall)
-                Text(item.verification, style = MaterialTheme.typography.bodySmall)
-            }
-            HorizontalDivider()
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("EXTENDED COMMAND CATALOG • ${ReferenceProtocolCatalog.commandCount} COMMANDS",
-            style = MaterialTheme.typography.titleMedium)
-        Text("Senarai arahan tambahan daripada APK rujukan. Paparan katalog sahaja; tiada arahan dihantar ke DSP.",
-            style = MaterialTheme.typography.bodySmall)
-        ReferenceProtocolCatalog.groups.forEach { group ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Text(group.name, style = MaterialTheme.typography.labelLarge)
-                group.commands.forEach { command ->
-                    Text("• $command", style = MaterialTheme.typography.bodySmall)
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = Color(0xFF343940),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF59616A))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(targetName, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("STATUS PROTOKOL", color = Color.LightGray, style = MaterialTheme.typography.labelMedium)
+                        Text("BELUM DISAHKAN", color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge)
+                    }
+                    HorizontalDivider(color = Color(0xFF59616A))
+                    ReadinessRow("Pengesanan", readiness.discoveryAvailable, if (readiness.discoveryAvailable) "Asas discovery tersedia" else "Belum tersedia / belum diuji")
+                    ReadinessRow("Protokol", readiness.protocolVerified, "Pemetaan komunikasi disahkan")
+                    ReadinessRow("Bacaan tetapan", readiness.readPathVerified, "Read path disahkan")
+                    ReadinessRow("Keserasian model", readiness.modelCompatibilityVerified, "Model dan firmware disahkan")
+                    ReadinessRow("Penulisan tetapan", readiness.writePathVerified, "Write path disahkan")
+                    HorizontalDivider(color = Color(0xFF59616A))
+                    Text(
+                        "BACA: ${if (readiness.canReadSettings) "DIBENARKAN" else "DIKUNCI"}     TULIS: ${if (readiness.canWriteSettings) "DIBENARKAN" else "DIKUNCI"}",
+                        color = Color(0xFFFFB86B), style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        "Kunci keselamatan dikekalkan sehingga bukti protokol, model dan ujian perkakasan lengkap.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+                    )
                 }
-                Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF777F86))
             }
-            HorizontalDivider()
+
+            if (selectedTarget == DspTarget.NAKAMICHI_NDSK4085AU) {
+                OutlinedButton(onClick = { showNakamichiEvidence = !showNakamichiEvidence }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showNakamichiEvidence) "SEMBUNYIKAN BUKTI NAKAMICHI" else "LIHAT BUKTI NAKAMICHI")
+                }
+                if (showNakamichiEvidence) {
+                    Text("BLE GATT • SERVICE AE00", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                    Text("Characteristic AE01 dan AE02 dikenal pasti daripada APK rujukan. Peranan TX/RX belum disahkan; UUID sahaja tidak membuktikan protokol.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    Text("TX/RX mapping: BELUM DISAHKAN", color = Color(0xFFFFB86B))
+                    Text("Format paket: BELUM DISAHKAN", color = Color(0xFFFFB86B))
+                    Text("Write: DINYAHKAN", color = Color(0xFFFFB86B))
+                    NakamichiProtocolResearch.unresolvedItems.forEach {
+                        Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    }
+                }
+            } else {
+                OutlinedButton(onClick = { showStellarEvidence = !showStellarEvidence }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showStellarEvidence) "SEMBUNYIKAN BUKTI STELLAR" else "LIHAT BUKTI STELLAR")
+                }
+                if (showStellarEvidence) {
+                    Text("UUID DIPERHATIKAN", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    StellarProtocolResearch.observedUuids.forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    }
+                    evidence.forEach { item ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(item.feature, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                            Text("READ: ${item.readCommand ?: "—"}   WRITE: ${item.writeCommand ?: "—"}", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                            Text(item.verification, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        }
+                        HorizontalDivider(color = Color(0xFF59616A))
+                    }
+                    blockers.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Color.LightGray) }
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFF59616A))
+            Text("PENGESANAN PERANTI", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(
+                if (selectedTarget == DspTarget.NAKAMICHI_NDSK4085AU)
+                    "Imbas BLE untuk mencari peranti. Sambungan hanya discovery; tiada arahan konfigurasi dihantar."
+                else
+                    "Imbasan BLE ialah inventori peranti sahaja dan tidak mengesahkan sambungan protokol Stellar.",
+                style = MaterialTheme.typography.bodySmall, color = Color.LightGray
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { requestBlePermissionsAndScan() }) { Text("IMBAS BLE") }
+                OutlinedButton(onClick = { ble.stopScan() }) { Text("HENTI") }
+            }
+            if (devices.isEmpty()) {
+                Text("Belum ada peranti ditemui.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+            } else {
+                devices.forEach { device ->
+                    OutlinedButton(onClick = { ble.connect(device.second) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${device.first} • ${device.second} • ${device.third} dBm")
+                    }
+                }
+            }
+
+            OutlinedButton(onClick = { showCommandCatalog = !showCommandCatalog }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showCommandCatalog) "TUTUP KATALOG ARAHAN RUJUKAN" else "BUKA KATALOG ARAHAN RUJUKAN • ${ReferenceProtocolCatalog.commandCount}")
+            }
+            if (showCommandCatalog) {
+                Text("Katalog ini ialah bahan kajian sahaja. Ia bukan protokol disahkan dan tiada arahan dihantar.", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                ReferenceProtocolCatalog.groups.forEach { group ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                        Text(group.name, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                        group.commands.forEach { command ->
+                            Text("• $command", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                        }
+                        Text(group.status, style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA3AB))
+                    }
+                    HorizontalDivider(color = Color(0xFF59616A))
+                }
+            }
+            Text("Log servis & ciri GATT", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                logs.forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    HorizontalDivider(color = Color(0xFF59616A))
+                }
+            }
+            Text(
+                "Mod selamat aktif: tiada penulisan tetapan perkakasan dibenarkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB86B)
+            )
         }
-        Text("Perkara belum disahkan", style = MaterialTheme.typography.titleSmall)
-        StellarProtocolResearch.unresolvedItems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-        Text("Mod selamat: tiada paket arahan tulis dihantar. Kawalan DSP kekal dikunci sehingga model dan format protokol disahkan.",
-            style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun ReadinessRow(label: String, verified: Boolean, detail: String) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                Text(detail, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                if (verified) "SAH" else "BELUM",
+                color = if (verified) Color(0xFF65D6A3) else Color(0xFFFFB86B),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
     }
 
     private fun requestMicAndStart() {
