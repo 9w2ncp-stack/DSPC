@@ -8,6 +8,7 @@ class TuningEnginesTest {
         assertTrue(CrossoverEngine.calculate(80, 250, 24).valid)
         assertTrue(CrossoverEngine.calculate(250, 80, 24).message.contains("HPF"))
         assertTrue(CrossoverEngine.calculate(0, 80, 24).valid)
+        assertFalse(CrossoverEngine.calculate(10, 80, 24).valid)
         assertFalse(CrossoverEngine.calculate(80, 250, 10).valid)
     }
 
@@ -21,9 +22,15 @@ class TuningEnginesTest {
     @Test fun timeAlignmentUsesFarthestSpeakerAsZeroAndSanitizesInvalidValues() {
         val delays = TimeAlignmentEngine.calculate(listOf(100f, 134.3f, Float.NaN, -5f))
         assertEquals(4, delays.size)
-        assertEquals(1f, delays[0], 0.001f)
+        assertEquals(34.3f / (331.3f + 0.606f * 20f) * 10f, delays[0], 0.001f)
         assertEquals(0f, delays[1], 0.001f)
         assertTrue(delays.all { it.isFinite() && it >= 0f })
+    }
+
+    @Test fun temperatureAdjustedAlignmentUsesSpeedOfSound() {
+        val cool = TimeAlignmentEngine.calculate(listOf(0f, 100f), 10f).first()
+        val warm = TimeAlignmentEngine.calculate(listOf(0f, 100f), 30f).first()
+        assertTrue(warm < cool)
     }
 
     @Test fun autoEqAlwaysReturnsThirtyOneBoundedBands() {
