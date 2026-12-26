@@ -91,6 +91,8 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 fun StudioDashboard(
     mode: StudioMode,
     onNavigate: (String) -> Unit,
+    selectedPreset: Int,
+    onPresetSelect: (Int) -> Unit,
     onPresetSave: (Int) -> Unit,
     onPresetLoad: (Int) -> Unit
 ) {
@@ -151,7 +153,7 @@ fun StudioDashboard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         slots.forEach { slot ->
                             OutlinedButton(
-                                onClick = { onPresetLoad(slot) },
+                                onClick = { onPresetSelect(slot); onPresetLoad(slot) },
                                 modifier = Modifier.weight(1f).height(46.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, StudioCyan.copy(alpha = 0.45f)),
@@ -161,10 +163,10 @@ fun StudioDashboard(
                     }
                 }
                 OutlinedButton(
-                    onClick = { onPresetSave(1) },
+                    onClick = { onPresetSave(selectedPreset) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
-                ) { Text("SIMPAN KE SLOT 1", color = StudioGreen) }
+                ) { Text("SIMPAN KE SLOT $selectedPreset", color = StudioGreen) }
             }
         }
 
