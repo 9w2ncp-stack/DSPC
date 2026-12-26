@@ -788,7 +788,10 @@ class MainActivity : ComponentActivity() {
                 onDragDriverChange = { dragDriverMarker = it })
             SoundstageDragControl(
                 focus = soundstageFocusPosition,
-                onFocusChange = { soundstageFocusPosition = it }
+                onFocusChange = { soundstageFocusPosition = it },
+                onReset = {
+                    soundstageFocusPosition = Offset(0.50f, 0.50f)
+                }
             )
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
