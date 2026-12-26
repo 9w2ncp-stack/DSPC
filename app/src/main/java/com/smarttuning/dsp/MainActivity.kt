@@ -1331,6 +1331,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startRta() {
+        if (rta?.isActive() == true) {
+            rtaError = "Analisis RTA sebelumnya masih ditutup. Cuba semula sebentar lagi."
+            return
+        }
+        rta = null
         rtaError = ""
         rtaAverageValues = List(64) { 0f }
         rta = RtaEngine(
@@ -1353,8 +1358,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopRta() {
-        rta?.stop()
-        rta = null
+        val active = rta
+        active?.stop()
+        // Retain the engine reference if a device audio driver has not released
+        // the read loop yet; this prevents a second AudioRecord capture racing it.
+        if (active == null || !active.isActive()) rta = null
         rtaRunning = false
     }
 
