@@ -392,48 +392,55 @@ class MainActivity : ComponentActivity() {
     private fun AutoTuningWizardScreen(onNavigate: (String) -> Unit) {
         var completed by remember { mutableStateOf(setOf<Int>()) }
         val stages = listOf(
-            Triple("1. UKURAN AKUSTIK", "Jalankan RTA menggunakan mikrofon. Ambil bacaan di posisi pendengar dan simpan ukuran A/B.", "RTA"),
-            Triple("2. ANALISIS & AUTO EQ", "Jana cadangan EQ 31-band bagi setiap channel berdasarkan bacaan RTA. Semak dan laraskan sebelum simpan.", "AUTO_EQ"),
-            Triple("3. CROSSOVER", "Semak HPF, LPF dan slope mengikut jenis speaker serta had unit yang digunakan.", "CROSSOVER"),
-            Triple("4. TIME ALIGNMENT", "Masukkan jarak setiap speaker dari posisi pendengar untuk mengira kelewatan relatif.", "ALIGNMENT"),
-            Triple("5. PHASE / POLARITY", "Semak polariti setiap channel. Keputusan akustik sebenar memerlukan ukuran fasa yang sesuai.", "PHASE"),
-            Triple("6. OPTIMIZATION REPORT", "Gabungkan bacaan spektrum, jarak, crossover, peranan channel dan status polariti dalam laporan.", "MASTER"),
-            Triple("7. SIMPAN PROFIL", "Simpan semua cadangan dan konfigurasi pada telefon sebelum sebarang perubahan hardware.", "PROFILES")
+            Triple("01 • SETUP SISTEM & CHANNEL", "Tetapkan konfigurasi speaker, peranan dan kedudukan CH1–CH8 dahulu. Ini asas kepada semua analisis selepas ini.", "CHANNEL_SETUP"),
+            Triple("02 • UKURAN RTA", "Letakkan mikrofon di posisi pendengar. Jalankan RTA, stabilkan bacaan dan ambil ukuran spektrum.", "RTA"),
+            Triple("03 • SIMPAN & BANDING UKURAN", "Simpan bacaan ukuran A/B untuk rujukan dan perbandingan sebelum/selepas tuning.", "MEASURE"),
+            Triple("04 • AUTO EQ 31-BAND", "Jana cadangan EQ bagi setiap channel berdasarkan bacaan RTA. Semak setiap band dan elakkan boost berlebihan.", "AUTO_EQ"),
+            Triple("05 • CROSSOVER DESIGN", "Tetapkan HPF, LPF dan slope mengikut jenis speaker serta spesifikasi komponen.", "CROSSOVER"),
+            Triple("06 • TIME ALIGNMENT", "Masukkan jarak setiap speaker dari satu posisi pendengar. Kira delay relatif untuk semua channel.", "ALIGNMENT"),
+            Triple("07 • PHASE / POLARITY", "Semak polariti channel dan rekod keputusan. Pengesahan fasa akustik memerlukan ukuran khusus.", "PHASE"),
+            Triple("08 • MASTER ANALYSIS", "Jalankan analisis gabungan EQ, crossover, jarak, konfigurasi speaker dan status polariti. Selesaikan isu yang dikenal pasti.", "MASTER"),
+            Triple("09 • SIMPAN PROFIL AKHIR", "Simpan profil tuning lengkap pada telefon. Eksport salinan jika diperlukan sebelum ujian seterusnya.", "PROFILES")
         )
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("AUTO TUNING WORKFLOW", style = MaterialTheme.typography.titleLarge)
-            Text("Wizard menyusun proses tuning 8-channel. Setiap modul dibuka berasingan; tandakan selesai selepas menyemak hasilnya.",
+            Text("AUTO TUNING • PANDUAN MULA HINGGA SIAP", style = MaterialTheme.typography.titleLarge)
+            Text("Ikut nombor 01 hingga 09 mengikut turutan. Jangan lompat ke Master Analysis sebelum semua tetapan asas disemak. Selepas setiap modul, kembali ke sini dan tandakan SELESAI.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(progress = { completed.size / stages.size.toFloat() }, modifier = Modifier.fillMaxWidth())
-            Text(completed.size.toString() + " / " + stages.size.toString() + " peringkat disemak",
+            Text("${completed.size} / ${stages.size} langkah selesai",
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             stages.forEachIndexed { index, stage ->
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant) {
+                    color = if (index == completed.size && index !in completed) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp,
+                        if (index == completed.size && index !in completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(stage.first, style = MaterialTheme.typography.titleSmall)
-                            Text(if (index in completed) "SELESAI" else "BELUM",
+                            Text(stage.first, style = MaterialTheme.typography.titleSmall,
+                                color = if (index == completed.size && index !in completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text(if (index in completed) "SELESAI" else if (index == completed.size) "LANGKAH SETERUSNYA" else "MENUNGGU",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (index in completed) Color(0xFF65D6A3) else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(stage.second, style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { onNavigate(stage.third) }, modifier = Modifier.weight(1f)) {
-                                Text("BUKA MODUL")
+                                Text(if (index == completed.size) "MULA LANGKAH INI" else "BUKA MODUL")
                             }
                             OutlinedButton(onClick = {
                                 completed = if (index in completed) completed - index else completed + index
-                            }) { Text(if (index in completed) "BATAL" else "SEMAK") }
+                            }) { Text(if (index in completed) "BATAL" else "SELESAI") }
                         }
                     }
                 }
             }
             HorizontalDivider()
-            Text("HAD KESELAMATAN", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Text("Semua output ialah analisis dan cadangan manual. Bacaan mikrofon telefon relatif, bukan SPL terkalibrasi. Auto phase memerlukan pengukuran khusus. Tiada tetapan dihantar ke Stellar atau Nakamichi; hardware read/write kekal dikunci sehingga protokol dan readback disahkan.",
+            Text("SELEPAS LANGKAH 09", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Profil akhir disimpan sebagai tetapan cadangan. Uji bunyi dan buat pelarasan kecil secara manual. Penulisan tetapan ke DSP Stellar atau Nakamichi hanya akan dibuka selepas protokol, readback dan ujian hardware bagi model berkenaan disahkan.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nota: bacaan mikrofon telefon ialah bacaan relatif, bukan SPL terkalibrasi. Auto phase memerlukan pengukuran khusus. Wizard ini belum menghantar tetapan ke hardware.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
 
