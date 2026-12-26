@@ -42,67 +42,69 @@ fun CarTopView(
 ) {
     val canvasSize = remember { mutableStateOf(IntSize.Zero) }
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("PETA KABIN • SERET MARKER SPEAKER & DRIVER",
-                color = Color.White, modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                (1..2).forEach { channel ->
-                    FilterChip(selected = selectedChannel == channel, onClick = { onSelect(channel) },
-                        label = { Text(labels.getOrElse(channel - 1) { "CH$channel" }, color = Color.White) },
-                        colors = FilterChipDefaults.filterChipColors(labelColor = Color.White, selectedLabelColor = Color.White, selectedContainerColor = Color(0xFF12617A), containerColor = Color(0xFF424B54)))
-                }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("DELAY • PETA KABIN", color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                (1..2).forEach { ch -> ChannelReadout(ch, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.Start) }
             }
-            Canvas(
-                Modifier.fillMaxWidth().height(300.dp).padding(horizontal = 12.dp)
-                    .onSizeChanged { canvasSize.value = it }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(42.dp)) {
+                    listOf(3, 5).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.Start) }
+                }
+                Canvas(Modifier.weight(1f).height(390.dp).onSizeChanged { canvasSize.value = it }
                     .pointerInput(selectedChannel, dragDriver, canvasSize.value) {
                         detectDragGestures { change, _ ->
                             change.consume()
                             val w = canvasSize.value.width.toFloat().coerceAtLeast(1f)
                             val h = canvasSize.value.height.toFloat().coerceAtLeast(1f)
-                            val point = Offset((change.position.x / w).coerceIn(0.04f, 0.96f),
-                                (change.position.y / h).coerceIn(0.03f, 0.97f))
-                            if (dragDriver) onDriverPositionChange(point)
-                            else onSpeakerPositionChange(selectedChannel - 1, point)
+                            val p = Offset((change.position.x / w).coerceIn(0.04f, 0.96f), (change.position.y / h).coerceIn(0.03f, 0.97f))
+                            if (dragDriver) onDriverPositionChange(p) else onSpeakerPositionChange(selectedChannel - 1, p)
                         }
+                    }) {
+                    val cw = size.width * 0.78f; val ch = size.height * 0.96f
+                    val left = (size.width - cw) / 2f; val top = (size.height - ch) / 2f
+                    drawRoundRect(Color(0xFF20262D), Offset(left, top), Size(cw, ch), CornerRadius(68f, 68f))
+                    drawRoundRect(Color(0xFFE2E7EA), Offset(left, top), Size(cw, ch), CornerRadius(68f, 68f), style = Stroke(3f))
+                    drawRoundRect(Color(0xFF354653), Offset(left + cw*.15f, top + ch*.14f), Size(cw*.70f, ch*.25f), CornerRadius(25f,25f))
+                    drawRoundRect(Color(0xFF8797A1), Offset(left + cw*.15f, top + ch*.14f), Size(cw*.70f, ch*.25f), CornerRadius(25f,25f), style = Stroke(2f))
+                    drawRoundRect(Color(0xFF354653), Offset(left + cw*.15f, top + ch*.60f), Size(cw*.70f, ch*.24f), CornerRadius(22f,22f))
+                    drawRoundRect(Color(0xFF8797A1), Offset(left + cw*.15f, top + ch*.60f), Size(cw*.70f, ch*.24f), CornerRadius(22f,22f), style = Stroke(2f))
+                    drawRoundRect(Color(0xFF657987), Offset(left + cw*.17f, top + ch*.43f), Size(cw*.66f, ch*.13f), CornerRadius(12f,12f))
+                    drawLine(Color(0xFF20B8E8), Offset(left + cw*.5f, top + ch*.04f), Offset(left + cw*.5f, top + ch*.95f), 1.5f)
+                    speakerPositions.forEachIndexed { i, p ->
+                        val center = Offset(left + p.x*cw, top + p.y*ch)
+                        drawCircle(if (i == selectedChannel-1 && !dragDriver) Color(0xFFFFC857) else Color(0xFF20B8E8), 10f, center)
+                        drawCircle(Color.White, 3.5f, center)
                     }
-            ) {
-                val carWidth = size.width * 0.48f
-                val carHeight = size.height * 0.94f
-                val left = (size.width - carWidth) / 2f
-                val top = (size.height - carHeight) / 2f
-                drawRoundRect(Color(0xFFB8C4CC), Offset(left, top), Size(carWidth, carHeight), CornerRadius(48f, 48f))
-                drawRoundRect(Color(0xFF20B8E8), Offset(left, top), Size(carWidth, carHeight), CornerRadius(48f, 48f), style = Stroke(3f))
-                drawRoundRect(Color(0xFF263746), Offset(left + carWidth * .14f, top + carHeight * .13f), Size(carWidth * .72f, carHeight * .27f), CornerRadius(24f, 24f))
-                drawRoundRect(Color(0xFF8EA4B4), Offset(left + carWidth * .14f, top + carHeight * .13f), Size(carWidth * .72f, carHeight * .27f), CornerRadius(24f, 24f), style = Stroke(2f))
-                drawRoundRect(Color(0xFF263746), Offset(left + carWidth * .14f, top + carHeight * .59f), Size(carWidth * .72f, carHeight * .25f), CornerRadius(20f, 20f))
-                drawRoundRect(Color(0xFF8EA4B4), Offset(left + carWidth * .14f, top + carHeight * .59f), Size(carWidth * .72f, carHeight * .25f), CornerRadius(20f, 20f), style = Stroke(2f))
-                drawRoundRect(Color(0xFF657987), Offset(left + carWidth * .16f, top + carHeight * .43f), Size(carWidth * .68f, carHeight * .13f), CornerRadius(12f, 12f))
-                listOf(.22f to .22f, .78f to .22f, .22f to .66f, .78f to .66f).forEach { (x,y) ->
-                    drawRoundRect(Color(0xFF19242D), Offset(left - carWidth * .07f + carWidth * (x-.22f), top + carHeight * y), Size(carWidth * .12f, carHeight * .17f), CornerRadius(8f,8f))
+                    val driver = Offset(left + driverPosition.x*cw, top + driverPosition.y*ch)
+                    drawCircle(if (dragDriver) Color(0xFFFFC857) else Color(0xFF42D6A4), 13f, driver)
+                    drawCircle(Color(0xFF15232B), 5f, driver)
                 }
-                drawLine(Color(0xFF20B8E8), Offset(left + carWidth * .5f, top + carHeight * .04f), Offset(left + carWidth * .5f, top + carHeight * .94f), 2f)
-                speakerPositions.forEachIndexed { index, p ->
-                    val center = Offset(p.x * size.width, p.y * size.height)
-                    drawCircle(if (index == selectedChannel - 1 && !dragDriver) Color(0xFFFFC857) else Color(0xFF20B8E8), 13f, center)
-                    drawCircle(Color.White, 4f, center)
+                Column(Modifier.width(58.dp), verticalArrangement = Arrangement.spacedBy(42.dp)) {
+                    listOf(4, 6).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.End) }
                 }
-                val driver = Offset(driverPosition.x * size.width, driverPosition.y * size.height)
-                drawCircle(if (dragDriver) Color(0xFFFFC857) else Color(0xFF42D6A4), 16f, driver)
-                drawCircle(Color(0xFF15232B), 7f, driver)
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onDragDriverChange(false) }, modifier = Modifier.weight(1f)) { Text("GERAK SPEAKER CH$selectedChannel") }
-                Button(onClick = { onDragDriverChange(true) }, modifier = Modifier.weight(1f)) { Text("GERAK DRIVER") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                (7..8).forEach { ChannelReadout(it, selectedChannel, labels, onSelect, androidx.compose.ui.text.style.TextAlign.Center) }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onDragDriverChange(false) }, modifier = Modifier.weight(1f)) { Text("GERAK SPEAKER CH$selectedChannel", fontSize = 11.sp) }
+                Button(onClick = { onDragDriverChange(true) }, modifier = Modifier.weight(1f)) { Text("GERAK DRIVER", fontSize = 11.sp) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                (3..4).forEach { channel -> FilterChip(selected = selectedChannel == channel, onClick = { onSelect(channel) }, label = { Text(labels.getOrElse(channel - 1) { "CH$channel" }) }) }
+                (1..8).forEach { ch -> FilterChip(selected = selectedChannel == ch, onClick = { onSelect(ch) }, label = { Text("CH$ch") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF12617A), selectedLabelColor = Color.White, labelColor = Color.White, containerColor = Color(0xFF424B54))) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                (5..8).forEach { channel -> FilterChip(selected = selectedChannel == channel, onClick = { onSelect(channel) }, label = { Text(labels.getOrElse(channel - 1) { "CH$channel" }) }) }
-            }
-            Text(if (dragDriver) "SERET marker hijau/kuning untuk ubah posisi DRIVER." else "SERET marker CH$selectedChannel untuk ubah lokasi speaker. Posisi boleh diletakkan di mana-mana dalam peta.",
-                color = Color(0xFF9EABB6), modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp))
+            Text(if (dragDriver) "Seret titik hijau untuk ubah kedudukan pemandu." else "Seret marker channel terpilih pada peta kereta. Pilih channel melalui butang CH1–CH8.", color = Color(0xFF9EABB6))
         }
+    }
+}
+
+@Composable
+private fun ChannelReadout(channel: Int, selected: Int, labels: List<String>, onSelect: (Int) -> Unit, align: androidx.compose.ui.text.style.TextAlign) {
+    Column(horizontalAlignment = when (align) { androidx.compose.ui.text.style.TextAlign.End -> androidx.compose.ui.Alignment.End; androidx.compose.ui.text.style.TextAlign.Center -> androidx.compose.ui.Alignment.CenterHorizontally; else -> androidx.compose.ui.Alignment.Start }) {
+        Text(labels.getOrElse(channel-1) { "CH$channel" }, color = if (selected == channel) Color(0xFF20B8E8) else Color(0xFFBFC8CE), fontSize = 11.sp)
+        Text("0.0", color = if (selected == channel) Color(0xFF20B8E8) else Color.White, fontSize = 15.sp)
+        Text("◖))", color = if (selected == channel) Color(0xFF20B8E8) else Color(0xFF8B9299), fontSize = 15.sp)
+        FilterChip(selected = selected == channel, onClick = { onSelect(channel) }, label = { Text("CH$channel", fontSize = 10.sp) })
     }
 }
