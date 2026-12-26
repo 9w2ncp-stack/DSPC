@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var alignmentSelectedChannel by mutableIntStateOf(1)
     private var alignmentUnit by mutableStateOf("CM")
     private var alignmentLinkPairs by mutableStateOf(false)
+    private var soundstageFocusPosition by mutableStateOf(Offset(0.50f, 0.50f))
     private var channelSetupSelected by mutableIntStateOf(1)
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
@@ -784,6 +785,24 @@ class MainActivity : ComponentActivity() {
                 },
                 dragDriver = dragDriverMarker,
                 onDragDriverChange = { dragDriverMarker = it })
+            SoundstageDragControl(
+                focus = soundstageFocusPosition,
+                onFocusChange = { soundstageFocusPosition = it }
+            )
+            val soundstageOffsets = soundstagePreviewOffsets(soundstageFocusPosition)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("CADANGAN ARAH DELAY • PRATONTON", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text("Anggaran relatif untuk simulasi arah sahaja — bukan nilai kalibrasi atau arahan kepada DSP.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                    soundstageOffsets.forEachIndexed { channel, offset ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("CH${channel + 1}", color = Color.LightGray)
+                            Text(if (offset >= 0f) "+%.3f ms".format(offset) else "%.3f ms".format(offset),
+                                color = Color(0xFF42D6A4))
+                        }
+                    }
+                }
+            }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("CH$alignmentSelectedChannel • $channelTitle", color = Color.White, style = MaterialTheme.typography.titleMedium)
