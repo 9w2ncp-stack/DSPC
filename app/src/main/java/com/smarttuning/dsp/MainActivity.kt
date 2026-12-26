@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.CompositionLocalProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.pow
@@ -145,6 +146,9 @@ class MainActivity : ComponentActivity() {
             }
         )
         setContent {
+            var appLanguage by remember {
+                mutableStateOf(getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).getString("language", "ms") ?: "ms")
+            }
             val dspColors = lightColorScheme(
                 primary = Color(0xFF19A9DF),
                 onPrimary = Color.White,
@@ -156,6 +160,7 @@ class MainActivity : ComponentActivity() {
                 onSurfaceVariant = Color(0xFF777F86),
                 outline = Color(0xFF42484D)
             )
+            CompositionLocalProvider(LocalAppLanguage provides appLanguage) {
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
                 BackHandler(enabled = route != "HOME") {
@@ -176,7 +181,16 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
                             }
-                            Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                TextButton(onClick = {
+                                    appLanguage = if (appLanguage == "ms") "en" else "ms"
+                                    getSharedPreferences("dsp_ui_preferences", MODE_PRIVATE).edit()
+                                        .putString("language", appLanguage).apply()
+                                }) {
+                                    Text(if (appLanguage == "ms") "BM | EN" else "EN | BM")
+                                }
+                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            }
                         }
                         HorizontalDivider(color = Color(0xFFE0E3E6))
                         when (route) {
@@ -203,6 +217,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }
