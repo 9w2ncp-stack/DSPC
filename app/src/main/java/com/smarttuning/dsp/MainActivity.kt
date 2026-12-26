@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var autoEqMessage by mutableStateOf("")
     private val speakerDistances = mutableStateListOf<String>().apply { repeat(8) { add("0") } }
     private var alignmentResults by mutableStateOf<List<Float>>(emptyList())
+    private var alignmentSelectedChannel by mutableIntStateOf(1)
+    private var channelSetupSelected by mutableIntStateOf(1)
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
     private var lpfText by mutableStateOf("250")
@@ -625,44 +627,58 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun TimeAlignmentScreen() {
-        Text("TIME ALIGNMENT PRO", style = MaterialTheme.typography.titleLarge)
-        Text("Masukkan jarak setiap speaker dari kedudukan pendengar (cm).", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(330.dp)) {
-            items((0 until 8).toList()) { index ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CH${index + 1}", modifier = Modifier.width(48.dp))
-                    OutlinedTextField(
-                        value = speakerDistances[index],
-                        onValueChange = { value ->
-                            if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) speakerDistances[index] = value
-                        },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("Jarak (cm)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
-                }
-                Spacer(Modifier.height(5.dp))
-            }
-        }
-        Button(onClick = {
-            val values = speakerDistances.map { it.toFloatOrNull() ?: 0f }
-            alignmentResults = TimeAlignmentEngine.calculate(values)
-        }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
-        if (alignmentResults.isNotEmpty()) {
-            Text("CADANGAN DELAY (ms)", style = MaterialTheme.typography.titleMedium)
-            alignmentResults.forEachIndexed { index, delay ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("CH${index + 1}")
-                    Text("%.2f ms".format(delay), color = Color(0xFF65D6A3))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("TIME ALIGNMENT PRO", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text("Pilih speaker pada peta kereta, kemudian masukkan jarak dari kedudukan pendengar.", color = Color.LightGray)
+            CarTopView(selectedChannel = alignmentSelectedChannel, onSelect = { alignmentSelectedChannel = it }, labels = (1..8).map { "CH$it" })
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CHANNEL $alignmentSelectedChannel", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    val index = alignmentSelectedChannel - 1
+                    OutlinedTextField(value = speakerDistances[index], onValueChange = { value ->
+                        if (value.length <= 7 && value.all { it.isDigit() || it == '.' }) { speakerDistances[index] = value; alignmentResults = emptyList() }
+                    }, modifier = Modifier.fillMaxWidth(), label = { Text("Jarak (cm)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    val currentDistance = speakerDistances[index].toFloatOrNull()?.coerceIn(0f, 500f) ?: 0f
+                    Slider(value = currentDistance, onValueChange = { speakerDistances[index] = it.toInt().toString(); alignmentResults = emptyList() }, valueRange = 0f..500f)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("0 cm", color = Color.LightGray)
+                        Text("${currentDistance.toInt()} cm", color = Color(0xFF42D6A4))
+                        Text("500 cm", color = Color.LightGray)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { if (alignmentSelectedChannel > 1) alignmentSelectedChannel-- }) { Text("SEBELUM") }
+                        OutlinedButton(onClick = { if (alignmentSelectedChannel < 8) alignmentSelectedChannel++ }) { Text("SETERUSNYA") }
+                    }
                 }
             }
-            OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
+            Text("RINGKASAN JARAK 8 CHANNEL", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            (0 until 8).chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { index ->
+                        OutlinedButton(onClick = { alignmentSelectedChannel = index + 1 }, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("CH${index + 1} • ${speakerDistances[index]} cm") }
+                    }
+                }
+            }
+            Button(onClick = { alignmentResults = TimeAlignmentEngine.calculate(speakerDistances.map { it.toFloatOrNull() ?: 0f }) }, modifier = Modifier.fillMaxWidth()) { Text("KIRA DELAY SETIAP CHANNEL") }
+            if (alignmentResults.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("CADANGAN DELAY (ms)", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        alignmentResults.forEachIndexed { index, delay ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("CH${index + 1}", color = Color.White)
+                                Text("%.2f ms".format(delay), color = Color(0xFF65D6A3))
+                            }
+                        }
+                        OutlinedButton(onClick = { alignmentResults = emptyList() }) { Text("RESET KIRAAN") }
+                    }
+                }
+            }
+            Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Kiraan teori berdasarkan kelajuan bunyi 343 m/s. Sahkan dengan pengukuran dan pendengaran. Nilai belum dihantar ke DSP.", style = MaterialTheme.typography.bodySmall)
     }
-
 
     @Composable
     private fun CrossoverScreen() {
@@ -815,43 +831,50 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ChannelSetupScreen() {
-        Text("8-CHANNEL SYSTEM SETUP", style = MaterialTheme.typography.titleLarge)
-        Text("Tetapkan fungsi dan lokasi speaker bagi setiap output DSP.", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(390.dp)) {
-            items((0 until 8).toList()) { index ->
-                Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = channelRoles[index],
-                    onValueChange = { value -> if (value.length <= 28) channelRoles[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Jenis speaker / fungsi") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = channelPositions[index],
-                    onValueChange = { value -> if (value.length <= 36) channelPositions[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Lokasi speaker") },
-                    singleLine = true
-                )
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("8-CHANNEL SYSTEM SETUP", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text("Pilih kedudukan speaker pada gambaran kabin kereta. Tetapkan fungsi dan lokasinya.", color = Color.LightGray)
+            CarTopView(selectedChannel = channelSetupSelected, onSelect = { channelSetupSelected = it }, labels = (1..8).map { "CH$it" })
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val index = channelSetupSelected - 1
+                    Text("SALURAN DIPILIH • CH$channelSetupSelected", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(value = channelRoles[index], onValueChange = { if (it.length <= 28) channelRoles[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Jenis speaker / fungsi") }, singleLine = true)
+                    Text("PILIH FUNGSI", color = Color.LightGray, style = MaterialTheme.typography.labelLarge)
+                    listOf("Tweeter", "Midrange", "Midbass", "Subwoofer", "Full Range").chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { role -> FilterChip(selected = channelRoles[index].equals(role, true), onClick = { channelRoles[index] = role }, label = { Text(role) }) } }
+                    }
+                    OutlinedTextField(value = channelPositions[index], onValueChange = { if (it.length <= 36) channelPositions[index] = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Lokasi speaker") }, singleLine = true)
+                    Text("PILIH LOKASI", color = Color.LightGray, style = MaterialTheme.typography.labelLarge)
+                    listOf("Depan kiri", "Depan kanan", "Belakang kiri", "Belakang kanan", "Tengah / Dashboard", "Subwoofer / Boot").chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { location -> FilterChip(selected = channelPositions[index].equals(location, true), onClick = { channelPositions[index] = location }, label = { Text(location) }) } }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        OutlinedButton(onClick = { if (channelSetupSelected > 1) channelSetupSelected-- }) { Text("SEBELUM") }
+                        OutlinedButton(onClick = { if (channelSetupSelected < 8) channelSetupSelected++ }) { Text("SETERUSNYA") }
+                    }
+                }
             }
-        }
-        Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
-            Text("SIMPAN KONFIGURASI 8 CHANNEL")
-        }
-        if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
-        OutlinedButton(onClick = {
-            for (i in 0 until 8) {
-                channelRoles[i] = "Tidak ditetapkan"
-                channelPositions[i] = "Belum ditetapkan"
+            Text("RINGKASAN PEMETAAN", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            (0 until 8).forEach { index ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = if (channelSetupSelected == index + 1) Color(0xFF164B60) else Color(0xFF343940))) {
+                    Row(Modifier.fillMaxWidth().clickable { channelSetupSelected = index + 1 }.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("CH${index + 1} • ${channelRoles[index]}", color = Color.White)
+                            Text(channelPositions[index], color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("EDIT", color = Color(0xFF42D6A4))
+                    }
+                }
             }
-            channelSetupSaved = false
-        }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
-        Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.",
-            style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN KONFIGURASI 8 CHANNEL") }
+            if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
+            OutlinedButton(onClick = {
+                for (i in 0 until 8) { channelRoles[i] = "Tidak ditetapkan"; channelPositions[i] = "Belum ditetapkan" }
+                channelSetupSaved = false
+            }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
+            Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+        }
     }
 
     private fun loadChannelSetup() {
