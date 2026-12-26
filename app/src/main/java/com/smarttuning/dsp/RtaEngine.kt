@@ -21,6 +21,8 @@ class RtaEngine(
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var worker: Thread? = null
 
+    fun isActive(): Boolean = running.get() || worker?.isAlive == true
+
     fun start() {
         if (!running.compareAndSet(false, true)) return
         worker = thread(name = "DSP-RTA", priority = Thread.MAX_PRIORITY) {
