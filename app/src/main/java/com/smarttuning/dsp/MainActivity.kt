@@ -156,28 +156,47 @@ class MainActivity : ComponentActivity() {
                 outline = Color(0xFF42484D)
             )
             MaterialTheme(colorScheme = dspColors) {
-                var advanced by remember { mutableStateOf(false) }
+                var route by remember { mutableStateOf("HOME") }
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
-                    if (advanced) {
-                        // The Nakamichi-K inspired controller is now the actual primary tuning screen,
-                        // not a hidden sub-page under Mix > DSP Control.
-                        NakamichiSimulationScreen()
-                    } else {
-                        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                            Row(
-                                Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                            ) {
-                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleLarge, color = Color(0xFF555B60))
-                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                if (route != "HOME") {
+                                    TextButton(onClick = { route = if (route == "SIMULATOR") "HOME" else "TOOLS" }) {
+                                        Text("‹ KEMBALI")
+                                    }
+                                }
+                                Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
                             }
-                            HorizontalDivider(color = Color(0xFFE0E3E6))
-                            HomeScreen(
-                                onAdvanced = { advanced = true },
+                            Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                        }
+                        HorizontalDivider(color = Color(0xFFE0E3E6))
+                        when (route) {
+                            "HOME" -> HomeScreen(
+                                onAdvanced = { route = "TOOLS" },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
-                                onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") }
+                                onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
+                                onSimulation = { route = "SIMULATOR" }
                             )
+                            "SIMULATOR" -> NakamichiSimulationScreen()
+                            "TOOLS" -> ToolHubScreen { selected ->
+                                route = selected
+                            }
+                            "RTA" -> RtaScreen()
+                            "AUTO_EQ" -> AutoEqScreen()
+                            "MASTER" -> MasterTuningScreen()
+                            "CROSSOVER" -> CrossoverScreen()
+                            "ALIGNMENT" -> TimeAlignmentScreen()
+                            "PHASE" -> PolarityScreen()
+                            "CHANNEL_SETUP" -> ChannelSetupScreen()
+                            "PROFILES" -> ProfileManagerScreen()
+                            "MEASURE" -> MeasurementLabScreen()
+                            "DSP_CONNECT" -> DspScreen()
+                            else -> ToolHubScreen { route = it }
                         }
                     }
                 }
@@ -194,7 +213,37 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
+    private fun ToolHubScreen(onSelect: (String) -> Unit) {
+        val tools = listOf(
+            Triple("RTA • Real Time Analyzer", "Paparan spektrum mikrofon 64 band", "RTA"),
+            Triple("AUTO EQ • 31 Band", "Jana dan laras cadangan EQ mengikut channel", "AUTO_EQ"),
+            Triple("MASTER AUTO TUNING", "Gabungan RTA, channel, crossover dan polariti", "MASTER"),
+            Triple("CROSSOVER DESIGNER", "HPF / LPF dan reka bentuk 3-way", "CROSSOVER"),
+            Triple("TIME ALIGNMENT", "Kiraan kelewatan berdasarkan jarak speaker", "ALIGNMENT"),
+            Triple("PHASE / POLARITY", "Rekod dan semak polariti 8 channel", "PHASE"),
+            Triple("8-CHANNEL SETUP", "Tetapkan peranan dan lokasi setiap output", "CHANNEL_SETUP"),
+            Triple("PROFILE MANAGER", "Simpan, muat, eksport dan import profil", "PROFILES"),
+            Triple("MEASUREMENT LAB", "Simpan dan banding bacaan RTA A/B", "MEASURE"),
+            Triple("DSP CONNECTION", "Imbas peranti dan lihat inventori BLE", "DSP_CONNECT")
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("PUSAT MODUL TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Pilih modul. Semua alat analisis berfungsi secara setempat; penghantaran tetapan ke DSP kekal dikunci sehingga protokol disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+            tools.forEach { (title, description, route) ->
+                OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit, onSimulation: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
@@ -248,10 +297,15 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { homeVolume = (homeVolume + 0.02f).coerceAtMost(1f) }) { Text("+") }
             }
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(62.dp)) {
+            Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
+                Icon(Icons.Filled.GraphicEq, contentDescription = null)
+                Spacer(Modifier.width(10.dp))
+                Text("MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
+            }
+            OutlinedButton(onClick = onSimulation, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Icons.Filled.Settings, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
-                Text("Advanced Settings", style = MaterialTheme.typography.titleMedium)
+                Text("ANTARA MUKA SIMULASI DSP")
             }
             Text("Kawalan Home ini ialah simulasi setempat sehingga protokol Stellar DSP disahkan.",
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray)
