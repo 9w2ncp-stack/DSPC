@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private var alignmentUnit by mutableStateOf("CM")
     private var alignmentLinkPairs by mutableStateOf(false)
     private var soundstageFocusPosition by mutableStateOf(Offset(0.50f, 0.50f))
+    private var soundstageMapScaleCm by mutableStateOf("")
     private var channelSetupSelected by mutableIntStateOf(1)
     private var crossoverProfile by mutableStateOf("Midbass")
     private var hpfText by mutableStateOf("80")
@@ -789,18 +790,40 @@ class MainActivity : ComponentActivity() {
                 focus = soundstageFocusPosition,
                 onFocusChange = { soundstageFocusPosition = it }
             )
-            val soundstageOffsets = soundstagePreviewOffsets(soundstageFocusPosition)
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("KALIBRASI SKALA PETA", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(
+                        value = soundstageMapScaleCm,
+                        onValueChange = { raw -> if (raw.length <= 10 && raw.all { it.isDigit() || it == '.' }) soundstageMapScaleCm = raw },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("cm bagi 1.0 unit koordinat peta") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Text("Isi hanya selepas ukuran fizikal lebar/panjang kawasan peta dibuat. Jangan masukkan anggaran.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            val soundstageCalculation = SoundstageAlignmentEngine.calculate(
+                speakerPositions = speakerMapPositions.toList(),
+                focusPosition = soundstageFocusPosition,
+                mapCentimetresPerUnit = soundstageMapScaleCm.toFloatOrNull() ?: 0f
+            )
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202A33))) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CADANGAN ARAH DELAY • PRATONTON", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                    Text("Anggaran relatif untuk simulasi arah sahaja — bukan nilai kalibrasi atau arahan kepada DSP.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
-                    soundstageOffsets.forEachIndexed { channel, offset ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("CH${channel + 1}", color = Color.LightGray)
-                            Text(if (offset >= 0f) "+%.3f ms".format(offset) else "%.3f ms".format(offset),
-                                color = Color(0xFF42D6A4))
+                    Text("KIRAAN SOUNDSTAGE • 8 CHANNEL", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(soundstageCalculation.message, color = if (soundstageCalculation.calibrated) Color(0xFF42D6A4) else Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                    if (soundstageCalculation.calibrated) {
+                        soundstageCalculation.delaysMs.forEachIndexed { channel, delay ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("CH${channel + 1} • %.1f cm".format(soundstageCalculation.distancesCm[channel]), color = Color.LightGray)
+                                Text("%.3f ms".format(delay), color = Color(0xFF42D6A4))
+                            }
                         }
+                    } else {
+                        Text("Lengkapkan ukuran dan kalibrasi skala sebelum delay boleh dikira.", color = Color.LightGray)
                     }
+                    Text("PENGHANTARAN DSP: DIKUNCI — protokol Stellar/Nakamichi belum disahkan.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
                 }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF343940))) {
