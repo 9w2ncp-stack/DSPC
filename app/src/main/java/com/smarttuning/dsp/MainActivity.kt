@@ -214,6 +214,7 @@ class MainActivity : ComponentActivity() {
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
                             }
+                            "AUTO_WIZARD" -> AutoTuningWizardScreen { selected -> route = selected }
                             "RTA" -> RtaScreen()
                             "AUTO_EQ" -> AutoEqScreen()
                             "MASTER" -> MasterTuningScreen()
@@ -245,6 +246,7 @@ class MainActivity : ComponentActivity() {
     private fun ToolHubScreen(onSelect: (String) -> Unit) {
         val sections = listOf(
             "ANALISIS & AUTO TUNING" to listOf(
+                Triple("AUTO TUNING WIZARD", "Aliran berperingkat: ukur → analisis → cadangan → simpan", "AUTO_WIZARD"),
                 Triple("RTA • REAL TIME ANALYZER", "Spektrum mikrofon 64 band • bacaan relatif", "RTA"),
                 Triple("AUTO EQ • 31 BAND", "Cadangan EQ mengikut channel", "AUTO_EQ"),
                 Triple("MASTER AUTO TUNING", "Analisis gabungan semua tetapan", "MASTER")
@@ -384,6 +386,55 @@ class MainActivity : ComponentActivity() {
             Text(masterTuningReport, style = MaterialTheme.typography.bodyMedium)
         }
         Text("Mikrofon telefon tidak terkalibrasi. Phase akustik memerlukan kaedah pengukuran khusus. Tiada tetapan dihantar ke Stellar DSP.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    @Composable
+    private fun AutoTuningWizardScreen(onNavigate: (String) -> Unit) {
+        var completed by remember { mutableStateOf(setOf<Int>()) }
+        val stages = listOf(
+            Triple("1. UKURAN AKUSTIK", "Jalankan RTA menggunakan mikrofon. Ambil bacaan di posisi pendengar dan simpan ukuran A/B.", "RTA"),
+            Triple("2. ANALISIS & AUTO EQ", "Jana cadangan EQ 31-band bagi setiap channel berdasarkan bacaan RTA. Semak dan laraskan sebelum simpan.", "AUTO_EQ"),
+            Triple("3. CROSSOVER", "Semak HPF, LPF dan slope mengikut jenis speaker serta had unit yang digunakan.", "CROSSOVER"),
+            Triple("4. TIME ALIGNMENT", "Masukkan jarak setiap speaker dari posisi pendengar untuk mengira kelewatan relatif.", "ALIGNMENT"),
+            Triple("5. PHASE / POLARITY", "Semak polariti setiap channel. Keputusan akustik sebenar memerlukan ukuran fasa yang sesuai.", "PHASE"),
+            Triple("6. OPTIMIZATION REPORT", "Gabungkan bacaan spektrum, jarak, crossover, peranan channel dan status polariti dalam laporan.", "MASTER"),
+            Triple("7. SIMPAN PROFIL", "Simpan semua cadangan dan konfigurasi pada telefon sebelum sebarang perubahan hardware.", "PROFILES")
+        )
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("AUTO TUNING WORKFLOW", style = MaterialTheme.typography.titleLarge)
+            Text("Wizard menyusun proses tuning 8-channel. Setiap modul dibuka berasingan; tandakan selesai selepas menyemak hasilnya.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress = { completed.size / stages.size.toFloat() }, modifier = Modifier.fillMaxWidth())
+            Text(completed.size.toString() + " / " + stages.size.toString() + " peringkat disemak",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            stages.forEachIndexed { index, stage ->
+                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stage.first, style = MaterialTheme.typography.titleSmall)
+                            Text(if (index in completed) "SELESAI" else "BELUM",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (index in completed) Color(0xFF65D6A3) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(stage.second, style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onNavigate(stage.third) }, modifier = Modifier.weight(1f)) {
+                                Text("BUKA MODUL")
+                            }
+                            OutlinedButton(onClick = {
+                                completed = if (index in completed) completed - index else completed + index
+                            }) { Text(if (index in completed) "BATAL" else "SEMAK") }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            Text("HAD KESELAMATAN", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Semua output ialah analisis dan cadangan manual. Bacaan mikrofon telefon relatif, bukan SPL terkalibrasi. Auto phase memerlukan pengukuran khusus. Tiada tetapan dihantar ke Stellar atau Nakamichi; hardware read/write kekal dikunci sehingga protokol dan readback disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 
     @Composable
