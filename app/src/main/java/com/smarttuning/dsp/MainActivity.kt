@@ -772,6 +772,12 @@ class MainActivity : ComponentActivity() {
             CarTopView(selectedChannel = alignmentSelectedChannel,
                 onSelect = { alignmentSelectedChannel = it },
                 labels = (1..8).map { "CH$it" },
+                distanceLabels = (1..8).map { channel ->
+                    val cm = speakerDistances[channel - 1].toFloatOrNull()?.coerceIn(0f, 500f) ?: 0f
+                    val value = when (alignmentUnit) { "INCH" -> cm / 2.54f; "MS" -> cm / 34.3f; else -> cm }
+                    "%.1f".format(value)
+                },
+                unitLabel = when (alignmentUnit) { "MS" -> "MS"; "INCH" -> "IN"; else -> "CM" },
                 speakerPositions = speakerMapPositions.toList(),
                 onSpeakerPositionChange = { channel, point ->
                     if (channel in 0..7) {
