@@ -1310,8 +1310,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        // Release the microphone whenever the app leaves the foreground.
+        // Stop microphone capture and BLE scanning when the app leaves the foreground.
         stopRta()
+        if (::ble.isInitialized) ble.stopScan()
         super.onPause()
     }
 
