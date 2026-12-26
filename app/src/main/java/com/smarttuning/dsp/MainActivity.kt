@@ -269,7 +269,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
-            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
             Text("SAMBUNGAN PERANTI DSP", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
             Text("Pilih sambungan perkakasan. Kawalan tulis hanya akan dibuka selepas protokol model disahkan.",
                 style = MaterialTheme.typography.bodySmall, color = Color.Gray)
