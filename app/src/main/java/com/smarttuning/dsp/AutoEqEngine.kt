@@ -20,7 +20,9 @@ object AutoEqEngine {
             safe[lo]*(1f-t)+safe[hi]*t
         }
         val smooth=mapped.indices.map { i -> mapped.subList((i-1).coerceAtLeast(0),(i+2).coerceAtMost(31)).average().toFloat() }
-        val reference=smooth.average().toFloat(); val offsets=targetCurve(target); val gain=sensitivity.coerceIn(0.5f,1.5f)
+        val reference=smooth.average().toFloat(); val offsets=targetCurve(target)
+        // Public engine API must remain safe even when called outside the validated UI/profile path.
+        val gain=if (sensitivity.isFinite()) sensitivity.coerceIn(0.5f,1.5f) else 1f
         return smooth.mapIndexed { i,v -> (((reference-v)*6f*gain+offsets[i]).coerceIn(-3f,3f)*10f).roundToInt()/10f }
     }
 }
