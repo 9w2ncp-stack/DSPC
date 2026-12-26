@@ -27,7 +27,13 @@ class TuningEnginesTest {
         assertTrue(delays.all { it.isFinite() && it >= 0f })
     }
 
-    @Test fun temperatureAdjustedAlignmentUsesSpeedOfSound() {\n        val cool = TimeAlignmentEngine.calculate(listOf(0f, 100f), 10f).first()\n        val warm = TimeAlignmentEngine.calculate(listOf(0f, 100f), 30f).first()\n        assertTrue(warm < cool)\n    }\n\n    @Test fun autoEqAlwaysReturnsThirtyOneBoundedBands() {
+    @Test fun temperatureAdjustedAlignmentUsesSpeedOfSound() {
+        val cool = TimeAlignmentEngine.calculate(listOf(0f, 100f), 10f).first()
+        val warm = TimeAlignmentEngine.calculate(listOf(0f, 100f), 30f).first()
+        assertTrue(warm < cool)
+    }
+
+    @Test fun autoEqAlwaysReturnsThirtyOneBoundedBands() {
         val result = AutoEqEngine.suggest(List(64) { 0.5f })
         assertEquals(31, result.size)
         assertTrue(result.all { it.isFinite() && it in -3f..3f })
