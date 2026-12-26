@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -42,7 +43,8 @@ fun CarTopView(
                     FilterChip(
                         selected = selectedChannel == channel,
                         onClick = { onSelect(channel) },
-                        label = { Text(labels.getOrElse(channel - 1) { "CH$channel" }) }
+                        label = { Text(labels.getOrElse(channel - 1) { "CH$channel" }, color = Color.White) },
+                        colors = FilterChipDefaults.filterChipColors(labelColor = Color.White, selectedLabelColor = Color.White, selectedContainerColor = Color(0xFF12617A), containerColor = Color(0xFF424B54))
                     )
                 }
             }
