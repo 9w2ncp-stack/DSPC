@@ -32,6 +32,12 @@ class TuningEnginesTest {
         assertTrue(result.all { it.isFinite() && it in -3f..3f })
     }
 
+    @Test fun autoEqSanitizesNonFiniteSensitivity() {
+        val result = AutoEqEngine.suggest(List(64) { 0.5f }, "Flat", Float.NaN)
+        assertEquals(31, result.size)
+        assertTrue(result.all { it.isFinite() && it in -3f..3f })
+    }
+
     @Test fun autoEqRejectsMalformedSpectrumSafely() {
         assertEquals(List(31) { 0f }, AutoEqEngine.suggest(List(63) { 0.5f }))
         assertEquals(List(31) { 0f }, AutoEqEngine.suggest(List(64) { Float.NaN }))
