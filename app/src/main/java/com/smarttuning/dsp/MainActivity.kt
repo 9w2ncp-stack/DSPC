@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
     private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
     private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
     private var channelSetupSaved by mutableStateOf(false)
+    private var channelInputSource by mutableStateOf("High Level Input")
     private var profileName by mutableStateOf("My Tuning")
     private var selectedProfile by mutableStateOf("")
     private var profileMessage by mutableStateOf("")
@@ -158,8 +159,9 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
+                var studioMode by remember { mutableStateOf(StudioMode.PRO) }
                 BackHandler(enabled = route != "HOME") {
-                    route = if (route == "TOOLS") "HOME" else "TOOLS"
+                    route = "HOME"
                 }
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -176,7 +178,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Text("DSP SMART TUNING PRO", style = MaterialTheme.typography.titleMedium, color = Color(0xFF555B60))
                             }
-                            Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                TextButton(onClick = { studioMode = if (studioMode == StudioMode.PRO) StudioMode.EASY else StudioMode.PRO }) {
+                                    Text(if (studioMode == StudioMode.PRO) "PRO" else "EASY", color = Color(0xFF19A9DF))
+                                }
+                                Text("MY", style = MaterialTheme.typography.titleMedium, color = Color(0xFF19A9DF))
+                            }
                         }
                         HorizontalDivider(color = Color(0xFFE0E3E6))
                         when (route) {
@@ -184,12 +191,39 @@ class MainActivity : ComponentActivity() {
                                 onAdvanced = { route = "TOOLS" },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                
+                                onStudio = { route = "STUDIO" }
+                            )
+                            "STUDIO" -> StudioDashboard(
+                                mode = studioMode,
+                                onNavigate = { selected -> route = selected },
+                                selectedPreset = selectedDevicePreset,
+                                onPresetSelect = { selectedDevicePreset = it },
+                                onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
+                                onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
+                                channelRoles = channelRoles.toList(),
+                                channelPositions = channelPositions.toList(),
+                                speakerDistances = speakerDistances.toList(),
+                                polarityStates = polarityStates.toList()
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
                                 route = selected
                             }
                             "RTA" -> RtaScreen()
+                            "AUTO_TUNING" -> AutoTuningWizardScreen(
+                                spectrum = spectrum.toList(),
+                                distancesCm = speakerDistances.map { it.toFloatOrNull() ?: 0f },
+                                roles = channelRoles.toList(),
+                                positions = channelPositions.toList(),
+                                crossoverName = crossoverProfile,
+                                hpf = hpfText.toIntOrNull(),
+                                lpf = lpfText.toIntOrNull(),
+                                slope = crossoverSlope,
+                                phaseChecks = polarityStates.toList(),
+                                onOpenRta = { route = "RTA" },
+                                onOpenChannelSetup = { route = "CHANNEL_SETUP" },
+                                onOpenAlignment = { route = "ALIGNMENT" },
+                                onOpenCrossover = { route = "CROSSOVER" }
+                            )
                             "AUTO_EQ" -> AutoEqScreen()
                             "MASTER" -> MasterTuningScreen()
                             "CROSSOVER" -> CrossoverScreen()
@@ -217,40 +251,28 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ToolHubScreen(onSelect: (String) -> Unit) {
-        val sections = listOf(
-            "ANALISIS & AUTO TUNING" to listOf(
-                Triple("RTA • REAL TIME ANALYZER", "Spektrum mikrofon 64 band • bacaan relatif", "RTA"),
-                Triple("AUTO EQ • 31 BAND", "Cadangan EQ mengikut channel", "AUTO_EQ"),
-                Triple("MASTER AUTO TUNING", "Analisis gabungan semua tetapan", "MASTER")
-            ),
-            "REKA BENTUK SISTEM AUDIO" to listOf(
-                Triple("CROSSOVER DESIGNER", "HPF / LPF dan reka bentuk 3-way", "CROSSOVER"),
-                Triple("TIME ALIGNMENT", "Kiraan kelewatan berdasarkan jarak speaker", "ALIGNMENT"),
-                Triple("PHASE / POLARITY", "Rekod dan semak polariti 8 channel", "PHASE"),
-                Triple("8-CHANNEL SETUP", "Tetapkan peranan dan lokasi output", "CHANNEL_SETUP")
-            ),
-            "PROFIL & PENGUKURAN" to listOf(
-                Triple("PROFILE MANAGER", "Simpan, muat, eksport dan import profil", "PROFILES"),
-                Triple("MEASUREMENT LAB", "Simpan dan banding bacaan RTA A/B", "MEASURE")
-            ),
-            "SAMBUNGAN PERKAKASAN" to listOf(
-                Triple("DSP CONNECTION", "Pilih sasaran DSP dan semak status sambungan", "DSP_CONNECT")
-            )
+        val tools = listOf(
+            Triple("RTA • Real Time Analyzer", "Paparan spektrum mikrofon 64 band", "RTA"),
+            Triple("AUTO EQ • 31 Band", "Jana dan laras cadangan EQ mengikut channel", "AUTO_EQ"),
+            Triple("MASTER AUTO TUNING", "Gabungan RTA, channel, crossover dan polariti", "MASTER"),
+            Triple("CROSSOVER DESIGNER", "HPF / LPF dan reka bentuk 3-way", "CROSSOVER"),
+            Triple("TIME ALIGNMENT", "Kiraan kelewatan berdasarkan jarak speaker", "ALIGNMENT"),
+            Triple("PHASE / POLARITY", "Rekod dan semak polariti 8 channel", "PHASE"),
+            Triple("8-CHANNEL SETUP", "Tetapkan peranan dan lokasi setiap output", "CHANNEL_SETUP"),
+            Triple("PROFILE MANAGER", "Simpan, muat, eksport dan import profil", "PROFILES"),
+            Triple("MEASUREMENT LAB", "Simpan dan banding bacaan RTA A/B", "MEASURE"),
+            Triple("DSP CONNECTION", "Imbas peranti dan lihat inventori BLE", "DSP_CONNECT")
         )
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("PUSAT KAWALAN TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
-            Text("Semua analisis dan penyediaan profil boleh dibuat tanpa DSP disambungkan. Penulisan tetapan perkakasan kekal dikunci sehingga protokol disahkan.",
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("PUSAT MODUL TUNING", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text("Pilih modul. Semua alat analisis berfungsi secara setempat; penghantaran tetapan ke DSP kekal dikunci sehingga protokol disahkan.",
                 style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
-            sections.forEach { (heading, entries) ->
-                Text(heading, style = MaterialTheme.typography.labelLarge, color = Color(0xFF19A9DF))
-                entries.forEach { (title, description, route) ->
-                    OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(title, style = MaterialTheme.typography.titleSmall)
-                            Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                        }
+            tools.forEach { (title, description, route) ->
+                OutlinedButton(onClick = { onSelect(route) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Text(description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     }
                 }
             }
@@ -258,7 +280,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit) {
+    private fun HomeScreen(onAdvanced: () -> Unit, onPresetSave: (Int) -> Unit, onPresetLoad: (Int) -> Unit, onStudio: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             Text("Device Preset", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
@@ -285,14 +307,44 @@ class MainActivity : ComponentActivity() {
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Color(0xFFE0E3E6))
-            Text("SAMBUNGAN PERANTI DSP", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
-            Text("Pilih sambungan perkakasan. Kawalan tulis hanya akan dibuka selepas protokol model disahkan.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("Tone Control", style = MaterialTheme.typography.headlineSmall, color = Color(0xFF62676B))
+            HomeLevel("Treble", homeTreble) { homeTreble = it }
+            HomeLevel("Middle", homeMiddle) { homeMiddle = it }
+            HomeLevel("Bass", homeBass) { homeBass = it }
+            HomeLevel("SW", homeSub) { homeSub = it }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Color(0xFFE0E3E6))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Main source", color = Color.Gray)
+                    OutlinedButton(onClick = { homeMainSource = if (homeMainSource == "HiLevel") "AUX" else "HiLevel" },
+                        modifier = Modifier.fillMaxWidth()) { Text(homeMainSource, color = Color(0xFF19A9DF)) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Mix source", color = Color.Gray)
+                    OutlinedButton(onClick = { homeMixSource = if (homeMixSource == "OFF") "Bluetooth" else "OFF" },
+                        modifier = Modifier.fillMaxWidth()) { Text(homeMixSource, color = Color(0xFF19A9DF)) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Main Volume • ${(homeVolume * 100).toInt()}", modifier = Modifier.fillMaxWidth(), color = Color.Gray)
+            Slider(value = homeVolume, onValueChange = { homeVolume = it })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { homeVolume = (homeVolume - 0.02f).coerceAtLeast(0f) }) { Text("−") }
+                Text("◖))", color = Color(0xFF19A9DF), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { homeVolume = (homeVolume + 0.02f).coerceAtMost(1f) }) { Text("+") }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onStudio, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("MODERN HI-TECH STUDIO • 8 CHANNEL", color = Color(0xFF19A9DF))
+            }
             Button(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().height(58.dp)) {
                 Icon(Icons.Filled.GraphicEq, contentDescription = null)
                 Spacer(Modifier.width(10.dp))
-                Text("BUKA MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
+                Text("MODUL TUNING • RTA / AUTO EQ", style = MaterialTheme.typography.titleMedium)
             }
+
+            Text("Kawalan Home ini ialah simulasi setempat sehingga protokol Stellar DSP disahkan.",
+                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
         }
     }
 
@@ -800,47 +852,127 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ChannelSetupScreen() {
-        Text("8-CHANNEL SYSTEM SETUP", style = MaterialTheme.typography.titleLarge)
-        Text("Tetapkan fungsi dan lokasi speaker bagi setiap output DSP.", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(390.dp)) {
-            items((0 until 8).toList()) { index ->
-                Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = channelRoles[index],
-                    onValueChange = { value -> if (value.length <= 28) channelRoles[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Jenis speaker / fungsi") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = channelPositions[index],
-                    onValueChange = { value -> if (value.length <= 36) channelPositions[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Lokasi speaker") },
-                    singleLine = true
-                )
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
+        val inputOptions = listOf(
+            "Bluetooth", "AUX / RCA", "Optical / Toslink", "Coaxial Digital",
+            "High Level Input", "USB Audio", "Fiber Optic", "OEM Head Unit", "Lain-lain"
+        )
+        val roleOptions = listOf(
+            "Tweeter", "Super Tweeter", "Midrange", "Full Range", "Mid Bass",
+            "Woofer", "Subwoofer", "Coaxial", "Component Speaker", "Wideband", "Tidak ditetapkan"
+        )
+        val positionOptions = listOf(
+            "Front Left", "Front Right", "Rear Left", "Rear Right",
+            "Centre", "Boot / Subwoofer", "Custom / Lain-lain", "Belum ditetapkan"
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("SMART INPUT & SPEAKER CONFIGURATION", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Pilih sumber audio dan tetapkan fungsi setiap output. Pilihan dipaparkan dalam ruang yang fleksibel untuk skrin telefon.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("INPUT SOURCE", style = MaterialTheme.typography.titleMedium)
+                    var inputExpanded by remember { mutableStateOf(false) }
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { inputExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(channelInputSource, maxLines = 1)
+                        }
+                        DropdownMenu(
+                            expanded = inputExpanded,
+                            onDismissRequest = { inputExpanded = false },
+                            modifier = Modifier.fillMaxWidth(0.88f)
+                        ) {
+                            inputOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = { channelInputSource = option; inputExpanded = false; channelSetupSaved = false }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Input yang dipilih ialah maklumat konfigurasi. Sokongan fizikal bergantung pada model DSP sebenar.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
-        }
-        Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
-            Text("SIMPAN KONFIGURASI 8 CHANNEL")
-        }
-        if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
-        OutlinedButton(onClick = {
-            for (i in 0 until 8) {
-                channelRoles[i] = "Tidak ditetapkan"
-                channelPositions[i] = "Belum ditetapkan"
+            Text("8-CHANNEL OUTPUT MAP", style = MaterialTheme.typography.titleMedium)
+            (0 until 8).forEach { index ->
+                var roleExpanded by remember(index) { mutableStateOf(false) }
+                var positionExpanded by remember(index) { mutableStateOf(false) }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                        Text("Jenis speaker / fungsi", style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { roleExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(channelRoles[index], maxLines = 2)
+                            }
+                            DropdownMenu(
+                                expanded = roleExpanded,
+                                onDismissRequest = { roleExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                roleOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = { channelRoles[index] = option; roleExpanded = false; channelSetupSaved = false }
+                                    )
+                                }
+                            }
+                        }
+                        Text("Lokasi speaker", style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { positionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(channelPositions[index], maxLines = 2)
+                            }
+                            DropdownMenu(
+                                expanded = positionExpanded,
+                                onDismissRequest = { positionExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                positionOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = { channelPositions[index] = option; positionExpanded = false; channelSetupSaved = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            channelSetupSaved = false
-        }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
-        Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.",
-            style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
+                Text("SIMPAN KONFIGURASI 8 CHANNEL")
+            }
+            if (channelSetupSaved) {
+                Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
+            }
+            OutlinedButton(
+                onClick = {
+                    for (i in 0 until 8) {
+                        channelRoles[i] = "Tidak ditetapkan"
+                        channelPositions[i] = "Belum ditetapkan"
+                    }
+                    channelInputSource = "High Level Input"
+                    channelSetupSaved = false
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("RESET SEMUA CHANNEL") }
+            Text(
+                "Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik. Pilihan input tidak mengesahkan port fizikal pada DSP.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 
     private fun loadChannelSetup() {
         val prefs = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE)
+        channelInputSource = prefs.getString("input_source", "High Level Input") ?: "High Level Input"
         for (i in 0 until 8) {
             channelRoles[i] = prefs.getString("role_$i", "Tidak ditetapkan") ?: "Tidak ditetapkan"
             channelPositions[i] = prefs.getString("position_$i", "Belum ditetapkan") ?: "Belum ditetapkan"
@@ -849,6 +981,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveChannelSetup() {
         val editor = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE).edit()
+        editor.putString("input_source", channelInputSource)
         for (i in 0 until 8) {
             editor.putString("role_$i", channelRoles[i])
             editor.putString("position_$i", channelPositions[i])
