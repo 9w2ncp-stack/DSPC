@@ -1052,6 +1052,8 @@ class MainActivity : ComponentActivity() {
         json.put("homeVolume", homeVolume.toDouble())
         json.put("homeMainSource", homeMainSource)
         json.put("homeMixSource", homeMixSource)
+        // Vehicle-specific reference preset is stored as profile metadata; it is not sent to hardware.
+        json.put("vehiclePreset", MyviGen2Preset.toJson())
         return json
     }
 
@@ -1237,6 +1239,13 @@ class MainActivity : ComponentActivity() {
         OutlinedTextField(value = profileName, onValueChange = { profileName = it.take(40) },
             modifier = Modifier.fillMaxWidth(), label = { Text("Nama profil") }, singleLine = true)
         Button(onClick = { saveProfile(profileName) }, modifier = Modifier.fillMaxWidth()) { Text("SIMPAN PROFIL SEMASA") }
+        OutlinedButton(
+            onClick = {
+                profileName = MyviGen2Preset.NAME
+                saveProfile(MyviGen2Preset.NAME)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("SIMPAN PRESET MYVI GEN 2") }
         if (profileMessage.isNotBlank()) Text(profileMessage, color = Color(0xFF65D6A3))
         Text("PROFIL TERSIMPAN (${profileNames.size})", style = MaterialTheme.typography.titleMedium)
         LazyColumn(Modifier.fillMaxWidth().height(190.dp)) {
