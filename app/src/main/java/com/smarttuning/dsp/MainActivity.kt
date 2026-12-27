@@ -160,10 +160,21 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
+                val backStack = remember { mutableStateListOf<String>() }
                 val routeStateHolder = rememberSaveableStateHolder()
                 var studioMode by remember { mutableStateOf(StudioMode.PRO) }
+                fun navigateTo(destination: String) {
+                    if (destination != route) {
+                        backStack.add(route)
+                        route = destination
+                    }
+                }
+                fun navigateBack() {
+                    if (backStack.isNotEmpty()) route = backStack.removeAt(backStack.lastIndex)
+                    else route = "HOME"
+                }
                 BackHandler(enabled = route != "HOME") {
-                    route = "HOME"
+                    navigateBack()
                 }
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF292C31)) {
                     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -174,7 +185,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 if (route != "HOME") {
-                                    TextButton(onClick = { route = if (route == "TOOLS") "HOME" else "TOOLS" }) {
+                                    TextButton(onClick = { navigateBack() }) {
                                         Text("‹ KEMBALI")
                                     }
                                 }
@@ -191,14 +202,14 @@ class MainActivity : ComponentActivity() {
                         routeStateHolder.SaveableStateProvider(route) {
                         when (route) {
                             "HOME" -> HomeScreen(
-                                onAdvanced = { route = "TOOLS" },
+                                onAdvanced = { navigateTo("TOOLS") },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
                                 onPresetLoad = { slot -> selectedDevicePreset = slot; loadProfile("Device Preset $slot") },
-                                onStudio = { route = "STUDIO" }
+                                onStudio = { navigateTo("STUDIO") }
                             )
                             "STUDIO" -> StudioDashboard(
                                 mode = studioMode,
-                                onNavigate = { selected -> route = selected },
+                                onNavigate = { selected -> navigateTo(selected) },
                                 selectedPreset = selectedDevicePreset,
                                 onPresetSelect = { selectedDevicePreset = it },
                                 onPresetSave = { slot -> selectedDevicePreset = slot; saveProfile("Device Preset $slot") },
@@ -209,7 +220,7 @@ class MainActivity : ComponentActivity() {
                                 polarityStates = polarityStates.toList()
                             )
                             "TOOLS" -> ToolHubScreen { selected ->
-                                route = selected
+                                navigateTo(selected)
                             }
                             "RTA" -> RtaScreen()
                             "AUTO_TUNING" -> AutoTuningWizardScreen(
@@ -222,10 +233,10 @@ class MainActivity : ComponentActivity() {
                                 lpf = lpfText.toIntOrNull(),
                                 slope = crossoverSlope,
                                 phaseChecks = polarityStates.toList(),
-                                onOpenRta = { route = "RTA" },
-                                onOpenChannelSetup = { route = "CHANNEL_SETUP" },
-                                onOpenAlignment = { route = "ALIGNMENT" },
-                                onOpenCrossover = { route = "CROSSOVER" }
+                                onOpenRta = { navigateTo("RTA") },
+                                onOpenChannelSetup = { navigateTo("CHANNEL_SETUP") },
+                                onOpenAlignment = { navigateTo("ALIGNMENT") },
+                                onOpenCrossover = { navigateTo("CROSSOVER") }
                             )
                             "AUTO_EQ" -> AutoEqScreen()
                             "MASTER" -> MasterTuningScreen()
@@ -236,7 +247,7 @@ class MainActivity : ComponentActivity() {
                             "PROFILES" -> ProfileManagerScreen()
                             "MEASURE" -> MeasurementLabScreen()
                             "DSP_CONNECT" -> DspScreen()
-                            else -> ToolHubScreen { route = it }
+                            else -> ToolHubScreen { navigateTo(it) }
                         }
                         }
                     }
