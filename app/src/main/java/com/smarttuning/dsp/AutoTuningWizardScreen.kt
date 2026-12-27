@@ -5,6 +5,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -26,12 +28,19 @@ fun AutoTuningWizardScreen(
     onOpenAlignment: () -> Unit,
     onOpenCrossover: () -> Unit
 ) {
-    var captured by remember { mutableStateOf<List<Float>>(emptyList()) }
-    var report by remember { mutableStateOf<List<String>>(emptyList()) }
-    var selectedTarget by remember { mutableStateOf("Flat") }
-    var sensitivity by remember { mutableFloatStateOf(1f) }
-    var selectedChannel by remember { mutableIntStateOf(1) }
-    var eq by remember { mutableStateOf<List<Float>>(emptyList()) }
+    // Keep the wizard's working set when navigating to RTA, channel setup or alignment.
+    val floatListSaver = remember {
+        listSaver<List<Float>, Float>(save = { it }, restore = { it })
+    }
+    val stringListSaver = remember {
+        listSaver<List<String>, String>(save = { it }, restore = { it })
+    }
+    var captured by rememberSaveable(stateSaver = floatListSaver) { mutableStateOf(emptyList()) }
+    var report by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
+    var selectedTarget by rememberSaveable { mutableStateOf("Flat") }
+    var sensitivity by rememberSaveable { mutableFloatStateOf(1f) }
+    var selectedChannel by rememberSaveable { mutableIntStateOf(1) }
+    var eq by rememberSaveable(stateSaver = floatListSaver) { mutableStateOf(emptyList()) }
 
     val validSpectrum = captured.size == 64 && captured.any { it.isFinite() && it > 0f }
     val validDistances = distancesCm.size == 8 && distancesCm.all { it.isFinite() && it >= 0f } && distancesCm.any { it > 0f }
