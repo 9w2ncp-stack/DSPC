@@ -1064,8 +1064,12 @@ class MainActivity : ComponentActivity() {
         if (clean.isBlank()) { profileMessage = "Masukkan nama profil."; return false }
         val prefs = profilePrefs()
         val names = prefs.getStringSet("names", emptySet())?.toMutableSet() ?: mutableSetOf()
-        prefs.edit().putString("profile_$clean", currentProfileJson().toString())
-            .putStringSet("names", names.apply { add(clean) }).apply()
+        val saved = prefs.edit().putString("profile_$clean", currentProfileJson().toString())
+            .putStringSet("names", names.apply { add(clean) }).commit()
+        if (!saved) {
+            profileMessage = "Profil gagal disimpan. Ruang storan mungkin tidak mencukupi."
+            return false
+        }
         selectedProfile = clean
         refreshProfileNames()
         profileMessage = "Profil '$clean' berjaya disimpan."
@@ -1075,8 +1079,14 @@ class MainActivity : ComponentActivity() {
     private fun loadProfile(name: String) {
         try {
             val json = JSONObject(profilePrefs().getString("profile_$name", null) ?: return)
+            val validationError = validateProfileJson(json)
+            require(validationError == null) { validationError ?: "Profil tersimpan tidak sah." }
             val eq = json.optJSONArray("eq")
-            if (eq != null && eq.length() == 31) autoEq = List(31) { eq.optDouble(it, 0.0).toFloat() }
+            if (eq != null && eq.length() == 31) {
+                autoEq = List(31) { index ->
+                    json.optJSONArray("eq")!!.optDouble(index, 0.0).toFloat().coerceIn(-3f, 3f)
+                }
+            }
             autoEqReady = json.optBoolean("eqReady", false)
             selectedChannel = json.optInt("selectedChannel", 1).coerceIn(1, 8)
             autoEqTarget = json.optString("autoEqTarget", "Flat").takeIf { it in listOf("Flat", "Warm", "Bright") } ?: "Flat"
