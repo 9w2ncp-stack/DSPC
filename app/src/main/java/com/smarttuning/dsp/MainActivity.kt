@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
     private val channelRoles = mutableStateListOf<String>().apply { repeat(8) { add("Tidak ditetapkan") } }
     private val channelPositions = mutableStateListOf<String>().apply { repeat(8) { add("Belum ditetapkan") } }
     private var channelSetupSaved by mutableStateOf(false)
+    private var channelInputSource by mutableStateOf("High Level Input")
     private var profileName by mutableStateOf("My Tuning")
     private var selectedProfile by mutableStateOf("")
     private var profileMessage by mutableStateOf("")
@@ -851,47 +852,127 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ChannelSetupScreen() {
-        Text("8-CHANNEL SYSTEM SETUP", style = MaterialTheme.typography.titleLarge)
-        Text("Tetapkan fungsi dan lokasi speaker bagi setiap output DSP.", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.fillMaxWidth().height(390.dp)) {
-            items((0 until 8).toList()) { index ->
-                Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(
-                    value = channelRoles[index],
-                    onValueChange = { value -> if (value.length <= 28) channelRoles[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Jenis speaker / fungsi") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = channelPositions[index],
-                    onValueChange = { value -> if (value.length <= 36) channelPositions[index] = value },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Lokasi speaker") },
-                    singleLine = true
-                )
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
+        val inputOptions = listOf(
+            "Bluetooth", "AUX / RCA", "Optical / Toslink", "Coaxial Digital",
+            "High Level Input", "USB Audio", "Fiber Optic", "OEM Head Unit", "Lain-lain"
+        )
+        val roleOptions = listOf(
+            "Tweeter", "Super Tweeter", "Midrange", "Full Range", "Mid Bass",
+            "Woofer", "Subwoofer", "Coaxial", "Component Speaker", "Wideband", "Tidak ditetapkan"
+        )
+        val positionOptions = listOf(
+            "Front Left", "Front Right", "Rear Left", "Rear Right",
+            "Centre", "Boot / Subwoofer", "Custom / Lain-lain", "Belum ditetapkan"
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("SMART INPUT & SPEAKER CONFIGURATION", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Pilih sumber audio dan tetapkan fungsi setiap output. Pilihan dipaparkan dalam ruang yang fleksibel untuk skrin telefon.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("INPUT SOURCE", style = MaterialTheme.typography.titleMedium)
+                    var inputExpanded by remember { mutableStateOf(false) }
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { inputExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(channelInputSource, maxLines = 1)
+                        }
+                        DropdownMenu(
+                            expanded = inputExpanded,
+                            onDismissRequest = { inputExpanded = false },
+                            modifier = Modifier.fillMaxWidth(0.88f)
+                        ) {
+                            inputOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = { channelInputSource = option; inputExpanded = false; channelSetupSaved = false }
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Input yang dipilih ialah maklumat konfigurasi. Sokongan fizikal bergantung pada model DSP sebenar.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
-        }
-        Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
-            Text("SIMPAN KONFIGURASI 8 CHANNEL")
-        }
-        if (channelSetupSaved) Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
-        OutlinedButton(onClick = {
-            for (i in 0 until 8) {
-                channelRoles[i] = "Tidak ditetapkan"
-                channelPositions[i] = "Belum ditetapkan"
+            Text("8-CHANNEL OUTPUT MAP", style = MaterialTheme.typography.titleMedium)
+            (0 until 8).forEach { index ->
+                var roleExpanded by remember(index) { mutableStateOf(false) }
+                var positionExpanded by remember(index) { mutableStateOf(false) }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("CHANNEL ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                        Text("Jenis speaker / fungsi", style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { roleExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(channelRoles[index], maxLines = 2)
+                            }
+                            DropdownMenu(
+                                expanded = roleExpanded,
+                                onDismissRequest = { roleExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                roleOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = { channelRoles[index] = option; roleExpanded = false; channelSetupSaved = false }
+                                    )
+                                }
+                            }
+                        }
+                        Text("Lokasi speaker", style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { positionExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(channelPositions[index], maxLines = 2)
+                            }
+                            DropdownMenu(
+                                expanded = positionExpanded,
+                                onDismissRequest = { positionExpanded = false },
+                                modifier = Modifier.fillMaxWidth(0.88f)
+                            ) {
+                                positionOptions.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = { channelPositions[index] = option; positionExpanded = false; channelSetupSaved = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            channelSetupSaved = false
-        }, modifier = Modifier.fillMaxWidth()) { Text("RESET SEMUA CHANNEL") }
-        Text("Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik.",
-            style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { saveChannelSetup() }, modifier = Modifier.fillMaxWidth()) {
+                Text("SIMPAN KONFIGURASI 8 CHANNEL")
+            }
+            if (channelSetupSaved) {
+                Text("Konfigurasi berjaya disimpan pada telefon ini.", color = Color(0xFF65D6A3))
+            }
+            OutlinedButton(
+                onClick = {
+                    for (i in 0 until 8) {
+                        channelRoles[i] = "Tidak ditetapkan"
+                        channelPositions[i] = "Belum ditetapkan"
+                    }
+                    channelInputSource = "High Level Input"
+                    channelSetupSaved = false
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("RESET SEMUA CHANNEL") }
+            Text(
+                "Konfigurasi ini ialah peta rujukan untuk tuning. Ia tidak mengubah routing atau tetapan DSP secara automatik. Pilihan input tidak mengesahkan port fizikal pada DSP.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 
     private fun loadChannelSetup() {
         val prefs = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE)
+        channelInputSource = prefs.getString("input_source", "High Level Input") ?: "High Level Input"
         for (i in 0 until 8) {
             channelRoles[i] = prefs.getString("role_$i", "Tidak ditetapkan") ?: "Tidak ditetapkan"
             channelPositions[i] = prefs.getString("position_$i", "Belum ditetapkan") ?: "Belum ditetapkan"
@@ -900,6 +981,7 @@ class MainActivity : ComponentActivity() {
 
     private fun saveChannelSetup() {
         val editor = getSharedPreferences("dsp_channel_setup", MODE_PRIVATE).edit()
+        editor.putString("input_source", channelInputSource)
         for (i in 0 until 8) {
             editor.putString("role_$i", channelRoles[i])
             editor.putString("position_$i", channelPositions[i])
