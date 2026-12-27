@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.SettingsInputComponent
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = dspColors) {
                 var route by remember { mutableStateOf("HOME") }
+                val routeStateHolder = rememberSaveableStateHolder()
                 var studioMode by remember { mutableStateOf(StudioMode.PRO) }
                 BackHandler(enabled = route != "HOME") {
                     route = "HOME"
@@ -186,6 +188,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         HorizontalDivider(color = Color(0xFFE0E3E6))
+                        routeStateHolder.SaveableStateProvider(route) {
                         when (route) {
                             "HOME" -> HomeScreen(
                                 onAdvanced = { route = "TOOLS" },
@@ -234,6 +237,7 @@ class MainActivity : ComponentActivity() {
                             "MEASURE" -> MeasurementLabScreen()
                             "DSP_CONNECT" -> DspScreen()
                             else -> ToolHubScreen { route = it }
+                        }
                         }
                     }
                 }
